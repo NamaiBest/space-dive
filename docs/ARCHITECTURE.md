@@ -39,15 +39,22 @@ The planner only ever returns proposals as text. It has no access to Android. `S
 | Part | Files | Job |
 |---|---|---|
 | Service | `ChatLinkService` | The accessibility service. Starts and ends listening |
-| Hearing | `Ear`, `Speech` | Turns speech into text. Decides what can start before the sentence ends |
+| Hearing | `Mic`, `Ear`, `Speech` | `Mic` records without a break and passes the sound to Android's on-device recogniser. `Ear` turns it into sentences. Decides what can start before the sentence ends |
 | Simple requests | `Route`, `Control`, `PhoneRequest`, `PhoneAction`, `PhoneExecutor` | Torch, volume, alarms and settings pages, without an account |
 | Apps | `PhoneCatalog`, `SplitActivity` | Finds installed apps by how people say their names. Puts two side by side |
 | Tasks | `ScreenEngine`, `ScreenFrame`, `RideScreen`, `RideGoal` | The look, plan, check, act loop and the list of controls |
 | Safety | `Guard` | What needs a tap, what is masked and what stays closed |
 | Planning | `Planner`, `HaloPlanner`, `Claude`, `PlanAuth`, `PlanAuthProtocol` | The instructions, both accounts, sign-in and encrypted storage |
+| Forms | `Form`, `Details` | Your details, encrypted. The planner writes `{email}` and the phone fills it in |
+| Memory | `Recall`, `Memory` | The last 20 requests and how they ended. The newest eight go with each new task |
 | Learning | `Lessons`, `LessonBook`, `LessonProvider`, `LessonsActivity` | Writes, scores, drops and shares one-line lessons |
-| On screen | `HaloOverlay`, `PillShape`, `Mark`, `MarkShape`, `Motion` | The glow, the pill, the logo and every animation curve |
+| On screen | `HaloOverlay`, `PillShape`, `Mark`, `MarkShape`, `Motion` | The light for each state, the outline around a field, the pill, the logo and every animation curve |
+| Start sound | `Boom`, `Tone` | Computes the sound and plays it once |
 | Pages | `MainActivity`, `SkydiveActivity`, `ScreenSettings`, `PhotoActivity`, `Page` | Home, setup, account and photo pages |
+| Look | `Glass`, `Icon`, `Sheet`, `Models` | The scene, frosted panes, buttons, icons, bottom sheets and model names |
+| Setup guide | `Guide`, `GuideActivity` | A drawn guide in a picture-in-picture window over Android's settings. It needs no permission and cannot see the page |
+| Widget | `SpaceWidget` | Opens the same start page as the button in the app |
+| Power button | `Assist`, `AssistSession`, `AssistSpeech` | Lets Android offer Space Dive as the digital assistant. It only starts listening, and is given no screen content |
 
 Some names are older than the product. The app was called Halo until version 0.9.0. Its app ID is still `in.namai.halolink`, because changing it would stop updates from installing over older versions.
 
@@ -57,7 +64,8 @@ Some names are older than the product. The app was called Halo until version 0.9
 - **Rules in code, not in the prompt.** The prompt asks the planner to behave. `Guard` and `ScreenEngine` do not rely on it.
 - **Look again before every press.** The app in front and the control are checked again just before acting, because screens change while the planner thinks.
 - **Tests without a phone.** Android is replaced by small stubs, so the real service and engine run against a simulated phone on any computer.
-- **No libraries.** There is less to audit, and the APK is about 300 KB.
+- **One recording.** A speech recogniser that opens the microphone itself stops at every pause and beeps when it starts again. Here the recording belongs to the app, and recognisers can come and go behind it.
+- **No libraries.** There is less to audit, and the APK is about 400 KB.
 
 ## Checking a running phone
 

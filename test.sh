@@ -8,8 +8,8 @@ classes=$(mktemp -d)
 trap 'rm -rf "$classes"' EXIT
 compile(){ javac --release 8 -Xlint:-options -encoding UTF-8 "$@"; }
 # Plain logic: no Android classes involved.
-compile -d "$classes" $src/{PhoneRequest,PhoneAction,RideGoal,Guard,Route,Control,PillShape,Lessons,Speech,MarkShape}.java tests/*.java
-for suite in GuardTest RouteTest SpeechTest ControlTest PillShapeTest DeviceMatrixTest MarkTest LessonsTest PhoneRequestTest PhoneActionTest RideGoalTest; do java -cp "$classes" "in.namai.halolink.$suite"; done
+compile -d "$classes" $src/{PhoneRequest,PhoneAction,RideGoal,Guard,Route,Control,PillShape,Lessons,Speech,MarkShape,Models,Recall,Boom,Form}.java tests/*.java
+for suite in GuardTest RouteTest SpeechTest ControlTest PillShapeTest DeviceMatrixTest MarkTest LessonsTest ModelsTest RecallTest BoomTest FormTest PhoneRequestTest PhoneActionTest RideGoalTest; do java -cp "$classes" "in.namai.halolink.$suite"; done
 # Production classes with Android replaced by small stubs. $1 is a folder, then fixtures, --, then classes.
 stubbed(){
     local d="$classes/$1" main=$2; shift; mkdir "$d"
@@ -20,7 +20,7 @@ stubbed(){
     compile -cp "$classes" -d "$d" "$d/"*.java
     java -cp "$d:$classes" "in.namai.halolink.$main"
 }
-stubbed ear EarTest -- Ear
+stubbed ear EarTest -- Ear Speech
 stubbed frame FrameTest Phone -- ChatLinkService ScreenEngine ScreenFrame RideScreen
 stubbed replay Replay Phone -- ChatLinkService ScreenEngine ScreenFrame RideScreen
 stubbed media MediaTest -- LatestImage PhotoContacts
@@ -29,8 +29,13 @@ stubbed apps CatalogTest -- PhoneCatalog
 stubbed claude ClaudeTest -- Claude Planner
 # Release guards.
 fail(){ echo "Release guard: $1"; exit 1; }
-if grep -rnE 'createSpeechRecognizer\(|MediaRecorder|AudioRecord|dispatchGesture|takeScreenshot|ACTION_WEB_SEARCH|SYSTEM_ALERT_WINDOW|simulated turn' "$src" "$manifest"; then fail "forbidden route"; fi
+if grep -rnE 'createSpeechRecognizer\(|MediaRecorder\(|MediaCodec|dispatchGesture|takeScreenshot|ACTION_WEB_SEARCH|SYSTEM_ALERT_WINDOW|simulated turn' "$src" "$manifest"; then fail "forbidden route"; fi
 test "$(grep -rlE 'SpeechRecognizer|RecognizerIntent' "$src")" = "$src/Ear.java" || fail "speech outside Ear"
+# The recording goes from the microphone to the recognizer in memory. It is never written down or sent.
+test "$(grep -rlE 'AudioRecord|AudioSource' "$src")" = "$src/Mic.java" || fail "recording outside Mic"
+test "$(grep -rl 'new Mic(' "$src")" = "$src/Ear.java" || fail "another way to open the microphone"
+if grep -nE 'File(Output)?Stream\(|RandomAccess|URL|Http|Socket|Shared|Media(Muxer|Store)|save' "$src/Mic.java"; then fail "the recording must stay in memory"; fi
+test "$(grep -rl 'Memory.tell(' "$src")" = "$src/ScreenEngine.java" || fail "memory read outside the engine"
 test "$(grep -rhoE 'GLOBAL_ACTION_[A-Z_]+' "$src" | sort -u | tr '\n' ' ')" = "GLOBAL_ACTION_BACK GLOBAL_ACTION_HOME GLOBAL_ACTION_LOCK_SCREEN GLOBAL_ACTION_NOTIFICATIONS GLOBAL_ACTION_QUICK_SETTINGS GLOBAL_ACTION_RECENTS GLOBAL_ACTION_TAKE_SCREENSHOT " || fail "system actions"
 test "$(grep -rl performGlobalAction "$src")" = "$src/ScreenEngine.java" || fail "system actions outside the engine"
 test "$(grep -rl '\.performAction(' "$src" | sort | xargs -n1 basename | tr '\n' ' ')" = "RideScreen.java ScreenFrame.java " || fail "app actions outside the readers"
@@ -58,11 +63,25 @@ keep HaloPlanner '!verb.matches("open|phone|tap|type|enter|scroll|back|home|wait
 keep ScreenSettings 'getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE)'
 keep PhotoActivity 'getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE)'
 keep SplitActivity 'if(app==null||!wanted)'
-for f in Page MainActivity SkydiveActivity PhotoActivity; do keep $f 'setFilterTouchesWhenObscured(true)'; done
+keep Approval 'getBoolean("asks", true)'
+keep ScreenEngine 'return weighs(frame,item,s)&&(Approval.asked(service)||always(frame,item,s));'
+test "$(grep -rl 'Approval.turn(' "$src")" = "$src/MainActivity.java" || fail "only the person turns the questions off"
+if grep -rn 'postInvalidateDelayed' "$src"; then fail "use Motion.Again: each extra redraw would start another loop"; fi
+keep Details 'putString("all", PlanAuth.seal(o.toString()))'
+keep HaloPlanner 'Form.slots(Details.get(context)).keySet()'
+keep ScreenEngine 'Form.hide(screen,Details.get(service))'
+keep Memory 'putString("turns", PlanAuth.seal(text))'
+keep Glass 'setFilterTouchesWhenObscured(true)'
+test "$(grep -rl 'new Button(' "$src")" = "$src/Glass.java" || fail "buttons belong in Glass, where covered taps are blocked"
+# Only Android can start the assistant, and it gets nothing from the screen.
+test "$(grep -c 'BIND_VOICE_INTERACTION' "$manifest")" = 2 || fail "assistant open to other apps"
+keep Assist 'setDisabledShowContext(VoiceInteractionSession.SHOW_WITH_ASSIST | VoiceInteractionSession.SHOW_WITH_SCREENSHOT)'
+if grep -rnE 'onHandleAssist|onHandleScreenshot|HotwordDetector|KeyphraseEnroll' "$src"; then fail "the assistant must not read the screen or wait for a wake word"; fi
+grep -q 'supportsLaunchVoiceAssistFromKeyguard="false"' app/src/main/res/xml/assist.xml || fail "assistant on the lock screen"
 test "$(grep -rhoE 'setInstanceFollowRedirects\([a-z]+\)' "$src" | sort | uniq -c | tr -s ' ')" = " 3 setInstanceFollowRedirects(false)" || fail "redirects"
 grep -q 'allowBackup="false"' "$manifest" && grep -q 'dataExtractionRules' "$manifest" && grep -q 'usesCleartextTraffic="false"' "$manifest" || fail "backups or cleartext"
 if grep -q 'debuggable' "$manifest"; then fail "debuggable"; fi
-test "$(tr '\n' ' ' < "$manifest" | grep -oE '<(activity|service|provider|receiver) [^>]*exported="true"' | grep -oE 'name="[^"]+"' | tr '\n' ' ')" = 'name=".SkydiveTile" name=".MainActivity" name=".ChatLinkService" ' || fail "exported parts"
+test "$(tr '\n' ' ' < "$manifest" | grep -oE '<(activity|service|provider|receiver) [^>]*exported="true"' | grep -oE 'name="[^"]+"' | tr '\n' ' ')" = 'name=".SkydiveTile" name=".MainActivity" name=".Assist" name=".AssistSession" name=".ChatLinkService" ' || fail "exported parts"
 test "$(grep -oE 'uses-permission android:name="[^"]+"' "$manifest" | sed 's/.*[.]//;s/"//' | sort | tr '\n' ' ')" = "INTERNET READ_CONTACTS READ_EXTERNAL_STORAGE READ_MEDIA_IMAGES READ_MEDIA_VISUAL_USER_SELECTED RECORD_AUDIO SET_ALARM " || fail "permissions"
 # The file people install must be the one its page describes.
 sum=$( (sha256sum download/SpaceDive.apk 2>/dev/null || shasum -a 256 download/SpaceDive.apk) | cut -c1-64)

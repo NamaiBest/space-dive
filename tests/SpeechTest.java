@@ -6,6 +6,11 @@ public class SpeechTest {
     static int count;
     static void is(Object got,Object want,String why){count++;if(!java.util.Objects.equals(got,want))throw new AssertionError(why+": wanted "+want+", got "+got);}
     public static void main(String[] a){
+        is(Speech.language("en-US,en-IN","IN"),"en-IN","The English of the SIM's country");
+        is(Speech.language("en-US","IN"),"en-US","Only if the phone lists it");
+        is(Speech.language("hi-IN,en-IN","IN"),"hi-IN","The first language stays");
+        is(Speech.language("en-GB,hi-IN","IN"),"en-GB","Another language is not taken");
+        is(Speech.language("en-US,en-IN",""),"en-US","No SIM");
         is(Speech.after("","  open   Uber "),"open Uber","Nothing used yet");
         is(Speech.after(Speech.plain("open linked in"),"Open LinkedIn and find jobs"),"and find jobs","Joined words");
         is(Speech.after(Speech.plain("open LinkedIn"),"open linked in"),"","Split words");

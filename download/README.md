@@ -1,6 +1,6 @@
 # Download Space Dive
 
-**[Download SpaceDive.apk](https://github.com/NamaiBest/space-dive/raw/main/download/SpaceDive.apk)** (version 0.14.0, about 300 KB)
+**[Download SpaceDive.apk](https://github.com/NamaiBest/space-dive/raw/main/download/SpaceDive.apk)** (version 0.19.0, about 400 KB)
 
 An APK is an Android app in one file. You do not need Google Play, a computer or a developer account. You need Android 12 or later.
 
@@ -23,7 +23,7 @@ Download the new file and install it the same way. It replaces the old version a
 SHA-256 of the file:
 
 ```
-282ef853b6bdb772c030878877a2a6dd0e35b13ecfaf5b5b34c51c8f0f031a36
+29a65730d742f47edba2a92a78b73aa1cf9f2b38b71cc580044de754988b9851
 ```
 
 On a computer:

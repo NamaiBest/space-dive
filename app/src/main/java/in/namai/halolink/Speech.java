@@ -11,6 +11,16 @@ import java.util.regex.Pattern;
  */
 final class Speech {
     private Speech(){}
+    /**
+     * The language to listen for: the phone's first one, or the same language as spoken in the SIM's country if the phone
+     * lists that too. US English comes first on many phones in India, but its model mishears Indian names and accents.
+     * tags: the phone's languages in order, such as "en-US,en-IN".
+     */
+    static String language(String tags,String country){
+        String[] all=tags.split(",");String first=all[0],spoken=first.split("-")[0];
+        for(String t:all)if(t.split("-")[0].equals(spoken)&&t.toUpperCase(Locale.ROOT).endsWith("-"+country.toUpperCase(Locale.ROOT)))return t;
+        return first;
+    }
     /** Letters and digits only, so "linked in" is "LinkedIn". */
     static String plain(String s){return s.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{M}\\p{N}]+","");}
     /** Some recognizers start again from nothing after a pause without saying so. Then the text no longer begins with the part acted on. */

@@ -31,6 +31,21 @@ final class Guard {
         // Other people see these.
         PUBLIC=p("^(?:like|upvote|downvote|react)\\b.{0,12}$"),
         VAGUE=p("^(?:ok(?:ay)?|yes|sure|continue|done|finish|go(?: ahead)?|got it|i understand|enable|activate|turn on)\\b.{0,14}$");
+    // Asked even when the person chose to bypass the questions: spending, and ending an account or wiping the phone.
+    private static final Pattern SPENDS=p("\\b(?:pay|payment|buy|purchase|check ?out|subscribe|donate|transfer|withdraw|trade|invest|bid|top ?up|recharge|autopay|place (?:my |your )?order|order now|(?:start|begin) (?:my |your |free |a )*trial|"
+            +"pagar|comprar|transferir|bezahlen|kaufen|bestellen|payer|acheter|commander|paga|acquista|betalen|kopen|bayar|beli|öde|satın al|zapłać|kup|mua|betala|köp)\\b|"
+            +"\\b(?:delete|close|deactivate|remove|erase)\\b.{0,20}\\b(?:account|profile)\\b|\\bfactory\\b|\\b(?:erase|wipe|format|reset)\\b.{0,12}\\b(?:all|everything|phone|device|tablet|data|settings|storage|card)\\b"),
+        LOOSE=p("\\b(?:confirm|accept|agree|proceed|request|approve|submit|place|order|book|reserve|upgrade|redeem|swap|swipe|slide|complete|finish|unlock|connect|apply|get|join|enviar|confirmar|aceptar|bestätigen|confirmer|conferma|bevestigen|konfirmasi|onayla)\\b"),
+        COSTS=p("[₹$€£¥]\\s?\\d|\\d\\s?[₹$€£¥]|\\b(?:rs\\.?|inr|usd|eur|gbp)\\s?\\d|\\bpayment|\\bpay (?:now|with|using)\\b|\\b(?:place|your|confirm) order\\b|\\btotal (?:due|amount|to pay)\\b|\\bfare\\b|\\bsubscription\\b|\\bcheckout\\b|\\bfree trial\\b"),
+        ENDS=p("\\b(?:delete|close|deactivate|deleting|closing|remove)\\b.{0,20}\\baccount\\b|\\bfactory (?:data )?reset\\b|\\berase (?:all|everything)\\b");
+    /** Does this page speak of a price or a payment? */
+    static boolean costs(String page){return COSTS.matcher(page).find();}
+    /** Presses that always wait for the person. A button that does not say what it does, or not in letters this phone can judge, is judged by its page. */
+    static boolean always(String label,boolean unnamed,String page){
+        String s=label==null?"":java.text.Normalizer.normalize(label,java.text.Normalizer.Form.NFKC).replaceAll("\\p{Cf}+","").replace('_',' ').trim();
+        if(!unnamed&&(SPENDS.matcher(s).find()||MONEY.matcher(s).find()||!s.isEmpty()&&PRICE.matcher(s).matches()))return true;
+        return ENDS.matcher(page).find()||(unnamed||s.isEmpty()||strange(s)||vague(s)||agrees(s)||LOOSE.matcher(s).find())&&costs(page);
+    }
     /** Letters from another script, including look-alikes of Latin ones, or nothing that can be read at all. */
     private static boolean strange(String s){
         boolean any=false;

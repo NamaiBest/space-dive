@@ -24,9 +24,9 @@ final class Control {
     static final String LEAD="^(?:(?:hey|hi|hello|halo|ok(?:ay)?|alright|so|um+|uh+|now|and|then),? )*(?:(?:can|could|would|will) you )?(?:(?:please|just|quickly),? )*(?:i want (?:you )?to )?";
     static final String TAIL="(?:,? (?:please|for me|right now|now))*[.!?]?$";
     private static final Object[][] SPOKEN={
-        {"(?:turn|switch|put) (on|off) (?:the |my )?(?:flash ?light|torch)","flashlight $1"},
-        {"(?:turn|switch|put) (?:the |my )?(?:flash ?light|torch) (on|off)","flashlight $1"},
-        {"(?:flash ?light|torch) (on|off)","flashlight $1"},
+        {"(?:turn|switch|put) (on|off) (?:the |my )?(?:flash ?light|torch|torque)","flashlight $1"},
+        {"(?:turn|switch|put) (?:the |my )?(?:flash ?light|torch|torque) (on|off)","flashlight $1"},
+        {"(?:flash ?light|torch|torque) (on|off)","flashlight $1"},
         {"(?:turn )?(?:the |my )?(?:volume|sound|music) (up|down)","volume $1"},
         {"turn (up|down) (?:the |my )?(?:volume|sound|music)","volume $1"},
         {"(?:increase|raise) (?:the |my )?volume|make it louder|louder please","volume up"},

@@ -3,6 +3,7 @@ package in.namai.halolink;
 
 import android.accessibilityservice.AccessibilityService;
 import android.content.Intent;
+import android.graphics.Rect;
 import android.media.AudioManager;
 import android.os.*;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -17,7 +18,7 @@ import java.util.function.Consumer;
  */
 final class ScreenEngine {
     private static final int MAX_THINKS=60;
-    private static final long TASK=600000,MEMORY=300000,PAUSE=450,FOLLOW=1800000,WARM=30000,AWAKE=300000;
+    private static final long TASK=600000,MEMORY=300000,PAUSE=450,FOLLOW=1800000,WARM=180000,AWAKE=300000;
     private final ChatLinkService service;
     private final Handler main=new Handler(Looper.getMainLooper());
     private final Ear ear=new Ear();
@@ -28,6 +29,11 @@ final class ScreenEngine {
     private boolean overheard;
     private String lastTitle="",lastBody;
     private boolean active;
+    /** The control the person is asked about or has to use, and what to do with it. */
+    private AccessibilityNodeInfo mark;
+    private String markTag="";
+    /** What the planner worked out so far in this task, in its own words. */
+    private String memo="";
     /** hunt: what Halo last typed into a search field, and where. Some apps drop the field's name once it holds text. */
     private String goal,said,before,hunt="",app="none";
     private final StringBuilder history=new StringBuilder();
@@ -82,14 +88,15 @@ final class ScreenEngine {
     }
     /** "That's wrong", said about the last result. */
     private void wrong(){
+        Memory.wrong(service);
         if(!LessonBook.on(service)||trail.length()==0)return;
         Lessons book=LessonBook.get(service);Lessons.judge(hinted,false);write(book,"the user said the result was wrong");LessonBook.save(service);
     }
 
-    private static String report,lastGoal;
+    private static String report;
     private static long recorded;
     static String recent(){return SystemClock.elapsedRealtime()-recorded<MEMORY?report:null;}
-    static void forget(){report=lastGoal=null;}
+    static void forget(){report=null;}
 
     ScreenEngine(ChatLinkService s){service=s;}
     boolean active(){return active;}
@@ -98,7 +105,7 @@ final class ScreenEngine {
         if(active&&steps>began&&trail.length()>0&&phase.matches("starting|thinking|acting|yours")){fault=phase.equals("yours")?"handed a step to the user, then stopped":"stopped before it was finished";review(false);}
         trail.setLength(0);typed.setLength(0);visited.clear();hinted.clear();worked.clear();place=fault=lesson=about="";slips=0;redo=false;
         epoch++;fold++;active=false;main.removeCallbacksAndMessages(null);air.removeCallbacksAndMessages(null);SplitActivity.stop();ear.stop();quote=barBody=pending=null;under="";
-        used=rest="";chained=muted=insist=hidden=false;ahead=null;line.clear();sore=0;
+        used=rest=memo="";chained=muted=insist=hidden=false;ahead=null;line.clear();sore=lost=0;mark=null;
         if(inference!=null){inference.interrupt();inference=null;}
         if(overlay!=null){overlay.close();overlay=null;}
         service.watch(false);
@@ -107,7 +114,42 @@ final class ScreenEngine {
     }
     /** Replace whatever was pending with a new phase. Older callbacks see a different epoch and stop. */
     private void enter(String name){
-        epoch++;phase=name;main.removeCallbacksAndMessages(null);tune();
+        epoch++;phase=name;main.removeCallbacksAndMessages(null);unmark();tune();
+    }
+    // ---- Where the person is needed, shown on the screen itself
+    private void unmark(){mark=null;if(overlay!=null)overlay.point(null,"");}
+    private void point(ScreenFrame.Item i,String tag){if(i!=null)point(i.node,tag);}
+    private void point(AccessibilityNodeInfo n,String tag){
+        if(n==null||overlay==null)return;
+        mark=n;markTag=tag;follow();
+    }
+    /** The control may scroll, or the keyboard may push it up. Only its position is read. */
+    private void follow(){
+        AccessibilityNodeInfo n=mark;
+        if(n==null||overlay==null)return;
+        Rect at=null;
+        if(n.refresh()&&n.isVisibleToUser()){
+            String pkg=owner(n);boolean there=pkg.equals(owner(front()));
+            if(!there)for(AccessibilityNodeInfo b:beside(front()))there|=pkg.equals(owner(b));
+            if(there){at=new Rect();n.getBoundsInScreen(at);}
+        }
+        overlay.point(at,markTag);
+        later(250,this::follow);
+    }
+    /** Android's own question. What it says is hidden from Space Dive, but not where it is. */
+    private void frame(String tag){
+        if(overlay==null)return;
+        for(AccessibilityWindowInfo w:service.getWindows())if(w.getType()==AccessibilityWindowInfo.TYPE_APPLICATION&&w.isFocused()){
+            Rect at=new Rect(),all=new Rect();w.getBoundsInScreen(at);
+            AccessibilityNodeInfo root=w.getRoot();
+            if(root!=null&&root.getChildCount()==1&&root.getChild(0)!=null){root.getChild(0).getBoundsInScreen(all);if(!all.isEmpty())at=all;}
+            overlay.point(at,tag);return;
+        }
+        overlay.point(null,"");
+    }
+    private int mode(){
+        if(phase.equals("result")||phase.equals("listening")&&goal==null)return HaloOverlay.READY;
+        return phase.matches("listening|asking|yours|waiting")?HaloOverlay.YOURS:HaloOverlay.WORK;
     }
     private void later(long delay,Runnable task){
         int mine=epoch;
@@ -129,13 +171,14 @@ final class ScreenEngine {
         String said=quote,below=barBody==null?said:said==null?barBody:barBody+"\n"+said;
         try{
             if(overlay==null)overlay=new HaloOverlay(service);
+            overlay.mode(mode());
             overlay.show(barActing,lit=awake(),barTitle,drawn=side(),below,muted,barTap,this::mute,this::cancel);
         }catch(RuntimeException noWindow){cancel();}
     }
     private String side(){
         // The microphone button already shows whether it listens, so waiting requests may take these words' place.
         if(barSide==null&&!line.isEmpty())return "+"+line.size()+" next";
-        String s=barSide!=null?barSide:muted?"Muted":ear.open()?"Listening":"Tap to talk";
+        String s=barSide!=null?barSide:muted?"Muted":ear.open()?"Listening":lost!=0?"One moment":noisy()?"On hold":"Tap to talk";
         return line.isEmpty()?s:(s+"  +"+line.size()).trim();
     }
     /** A screen that turns off locks the phone and ends listening, so it stays on for a while after each request. */
@@ -167,6 +210,8 @@ final class ScreenEngine {
     /** The words before these were a finished command, so these are the next one. */
     private boolean chained;
     private long sore;
+    /** Since when listening has been failing, or 0. It is tried again and again before the person is asked for a tap. */
+    private long lost;
     /** Opened while the person was still talking. */
     private PhoneCatalog ahead;
     /** Asked for during a task. Done one by one, in this order. */
@@ -178,22 +223,28 @@ final class ScreenEngine {
         cancel();
         if(!service.allowed())return;
         PhoneCatalog.warm(service);
+        Tone.play(service);
         wake();listen();
     }
     private void wake(){active=true;air.postDelayed(this::beat,1000);}
     private void listen(){goal=null;insist=true;open=now()+FOLLOW;warm=now()+WARM;hear("Ready",null,this::run);}
-    /** Something is playing or a call is on. Halo would only hear that. */
+    /** A call is on, or something has been playing since well after the last request. Space Dive would only hear that. */
     private boolean noisy(){
         AudioManager a=service.getSystemService(AudioManager.class);
-        return a!=null&&(a.isMusicActive()||a.getMode()!=AudioManager.MODE_NORMAL);
+        return a!=null&&(a.getMode()!=AudioManager.MODE_NORMAL||a.isMusicActive()&&now()>warm);
+    }
+    /** Something is playing, so words may come from it. Then only what is clearly a request counts. */
+    private boolean playing(){
+        AudioManager a=service.getSystemService(AudioManager.class);
+        return !insist&&a!=null&&a.isMusicActive();
     }
     private void hear(String title,String body,Consumer<String> then){
-        answer=then;asked=body;sore=0;quote=null;
+        answer=then;asked=body;sore=lost=0;quote=null;
         barTitle=title;enter("listening");
         if(!phase.equals("listening"))return;
         show(true,title,null,body,this::finished);
         // The glow rests after a while. Listening does not.
-        if(goal==null)later(60000,()->show(false,title,null,body,this::finished));else later(300000,this::cancel);
+        if(goal==null)later(WARM,()->show(false,title,null,body,this::finished));else later(300000,this::cancel);
     }
     /** Once a second: close when the phone is locked, pause for music and calls, and end after a long time without a request. */
     private void beat(){
@@ -201,6 +252,7 @@ final class ScreenEngine {
         if(!service.allowed()){cancel();return;}
         tune();
         if(now()>open&&(now()-spoke>4000||now()>open+30000)&&(phase.equals("result")||phase.equals("listening")&&goal==null)){cancel();return;}
+        if(lost!=0&&ear.open()&&now()-sore>4000){lost=0;if(phase.equals("listening"))barBody=asked;draw();}
         if(!side().equals(drawn)||awake()!=lit)draw();
         air.postDelayed(this::beat,1000);
     }
@@ -219,14 +271,20 @@ final class ScreenEngine {
         ear.start(service,new Ear.Heard(){
             @Override public void words(String text,boolean ended){ScreenEngine.this.words(text,ended);}
             @Override public void trouble(String problem){ScreenEngine.this.trouble(problem);}
+            @Override public void loud(float level){if(overlay!=null)overlay.hear(level);}
         });
     }
     private void trouble(String problem){
         if(!active)return;
         if(!service.allowed()){cancel();return;}
         if(!rest.isEmpty()){take(rest,rest);if(!active)return;}
-        sore=now()+5000;
+        if(lost==0)lost=now();
+        boolean once=now()-lost<4000,over=now()-lost>WARM||!Ear.allowed(service)||!Ear.available(service);
+        sore=now()+(once?700:over?5000:2500);
+        if(once)air.postDelayed(()->{if(active)tune();},750);
         if(!phase.equals("listening")){draw();return;}
+        // A short fault is not worth a word.
+        if(!over){if(!once)barBody=problem;draw();return;}
         String title=barTitle,body=asked;Consumer<String> then=answer;boolean first=goal==null;
         enter("waiting");
         show(false,first?"Ready":title,"Tap to talk",first?problem:body,()->{insist=true;hear(title,body,then);});
@@ -261,11 +319,14 @@ final class ScreenEngine {
         air.postDelayed(()->{if(active&&mine==breath&&!rest.isEmpty())take(rest,rest);},wait);
     }
     /** A tap on the pill while speaking: that was all. */
-    private void finished(){if(!rest.isEmpty())take(rest,rest);}
+    private void finished(){
+        if(!rest.isEmpty())take(rest,rest);
+        else if(!ear.open()&&!muted){insist=true;sore=0;tune();draw();}
+    }
     private boolean idle(){return phase.equals("result")||phase.equals("listening")&&goal==null;}
     /** "Open Uber" happens as soon as it is said. What to do there may still be coming. */
     private void advance(PhoneCatalog a){
-        if(ahead!=null||!idle())return;
+        if(ahead!=null||!idle()||playing())return;
         if(!service.allowed()){cancel();return;}
         String was=owner(front());
         if(a.launch(service)){ahead=a;under=was;barBody=null;show(true,"Opening",a.name,null,null);}
@@ -274,6 +335,7 @@ final class ScreenEngine {
     private void take(String words,String from){
         breath++;rest="";used+=Speech.plain(from);words=Speech.whole(words);
         if(words.isEmpty())return;
+        if(playing()&&!phase.equals("listening")&&!Route.wanted(words)&&!Route.halt(words)&&!Route.end(words))return;
         if(phase.equals("listening")){
             // Long after the tap, talk in the room is not a request.
             if(goal==null&&now()>warm&&!(Route.request(words)&&Route.wanted(words))&&!Route.end(words))return;
@@ -319,7 +381,7 @@ final class ScreenEngine {
     /** The person's button beside stop. Work goes on, but nothing is heard. */
     private void mute(){
         if(!active)return;
-        muted=!muted;sore=0;
+        muted=!muted;sore=lost=0;
         if(muted){quote=null;rest="";}
         tune();
         draw();
@@ -362,11 +424,11 @@ final class ScreenEngine {
         String more=went==null||Speech.opening(request)==null?"":Speech.after(Speech.plain(went.name),Speech.opening(request));
         if(Route.end(request)||Route.dismiss(request)||Route.halt(more)){cancel();return;}
         overheard=untapped;pending=null;asides=0;enter("starting");saying(request);service.watch(true);
-        String earlier=recent();
+        warm=Math.max(warm,now()+WARM);memo="";
         trail.setLength(0);typed.setLength(0);visited.clear();hinted.clear();worked.clear();place=fault=lesson=about=hoped="";slips=0;redo=false;
         goal=said=request;deadline=SystemClock.elapsedRealtime()+TASK;tasks++;began=steps;
         thinks=still=refused=failures=0;history.setLength(0);queue.clear();opened.clear();seen.clear();before=null;hunt=named=outcome="";web=false;origin=null;ride=null;tapped=false;
-        if(earlier!=null&&lastGoal!=null)context="goal: "+lastGoal+"\nresult: "+earlier;else context="";
+        context=Memory.tell(service);
         PhoneAction local=Route.local(request);
         if(local!=null){
             show(true,local.kind.equals("PHOTO")?"Photo":"Timer",local.kind.equals("PHOTO")?"":local.value+" min",null,null);
@@ -616,15 +678,15 @@ final class ScreenEngine {
         pending=null;enter("thinking");origin=frame;int mine=epoch;
         boolean unsure=overheard&&!redo&&thinks==1;
         show(!unsure,"Thinking",frame==null?"":app,null,null);
-        String g=goal,name=frame!=null&&frame.other!=null?app+" and "+frame.other.name+", side by side":app,mentioned=named,h=history.length()==0?"Nothing has been done in this task yet.":history.toString(),c=context;
+        String g=goal,name=frame!=null&&frame.other!=null?app+" and "+frame.other.name+", side by side":app,mentioned=named,h=(memo.isEmpty()?"":"Your note: "+memo+"\n")+(history.length()==0?"Nothing has been done in this task yet.":history.toString()),c=context;
         String screen=frame==null?"The phone’s home screen, or Space Dive itself, is in front. For privacy its contents are not read, so nothing is listed. That is normal. Open an app to work. If the person asks what is on it, say Space Dive doesn’t read the home screen.":frame.describe();
         List<String> near=new ArrayList<>();if(frame!=null)near.add(frame.pkg);if(frame!=null&&frame.other!=null)near.add(frame.other.pkg);if(!hoped.isEmpty())near.add(hoped);
         String notes=LessonBook.on(service)?LessonBook.get(service).hints(near,hinted):"";
         String who=Planner.name(service);
         Thread t=new Thread(()->{
             try{
-                List<HaloPlanner.Step> plan=HaloPlanner.next(service,g,name,screen,h,c,unsure,mentioned,notes);
-                main.post(()->{if(active&&mine==epoch){inference=null;failures=0;queue.clear();queue.addAll(plan);if(service.allowed())act(frame,queue.poll());else cancel();}});
+                List<HaloPlanner.Step> plan=HaloPlanner.next(service,g,name,Form.hide(screen,Details.get(service)),h,c,unsure,mentioned,notes);
+                main.post(()->{if(active&&mine==epoch){inference=null;failures=0;queue.clear();if(!plan.get(0).note.isEmpty())memo=brief(plan.get(0).note,400);queue.addAll(plan);if(service.allowed())act(frame,queue.poll());else cancel();}});
             }catch(Exception e){
                 HaloPlanner.Trouble known=e instanceof HaloPlanner.Trouble?(HaloPlanner.Trouble)e:null;
                 String why=known!=null||e instanceof PlanAuthProtocol.Problem?e.getMessage():"Can’t reach "+who+". Check your internet connection.";
@@ -650,9 +712,10 @@ final class ScreenEngine {
                     goal=goal.length()<2500?goal+"\n(asked: "+brief(s.value,160)+") "+text:goal;
                     extend();enter("starting");saying(text);show(true,"Got it","",null,null);look(150);
                 });
+                if(active&&phase.equals("listening"))point(at(frame,s.index),"About this");
                 return;
             }
-            case "yours":handover(s.value);return;
+            case "yours":handover(s.value,at(frame,s.index),frame);return;
             case "wait":perform("Waiting",app,()->{note("Waited.");look(1500);});return;
             case "home":case "back":{
                 boolean back=s.verb.equals("back");
@@ -689,9 +752,17 @@ final class ScreenEngine {
         }
         ScreenFrame.Item item=origin==null?null:origin.get(s.index);
         String kind=s.verb.equals("enter")?"type":s.verb;
-        if(item!=null&&item.kind.equals("secret")){handover("Fill in “"+brief(item.label,60)+"” yourself.");return;}
+        if(item!=null&&item.kind.equals("secret")){handover("Fill in “"+brief(item.label,60)+"” yourself.",item,frame);return;}
         if(item==null||!item.kind.equals(kind)){refuse("Item "+s.index+" cannot be used for "+s.verb+".");return;}
         if(frame==null||frame.match(item)==null){refuse("“"+Guard.clean(item.label)+"” is no longer on the screen.");return;}
+        if(s.verb.equals("type")&&Form.asks(s.value)){
+            String full=Form.fill(s.value,Details.get(service));
+            if(full==null){refuse("That detail is not saved in Space Dive. If the form requires it, ask the user.");return;}
+            HaloPlanner.Step filled=new HaloPlanner.Step(s.verb,s.index,full);filled.note=s.note;fill(frame,item,filled);return;
+        }
+        fill(frame,item,s);
+    }
+    private void fill(ScreenFrame frame,ScreenFrame.Item item,HaloPlanner.Step s){
         String label=brief(item.label,60),in=called(item.pkg);
         boolean enter=s.verb.equals("enter");
         String title=s.verb.equals("tap")?"Tapping":s.verb.equals("type")?"Typing":enter?"Entering":"up".equals(s.value)?"Scrolling up":"Scrolling",
@@ -708,11 +779,28 @@ final class ScreenEngine {
             enter("acting");extend();note("The user approved this press.");go.run();
         });
         later(120000,()->finish("Not pressed","“"+label+"” was left for you."));
+        point(item.node,"Waiting for your OK");
+    }
+    /** The control the planner means, looked up again on the screen as it is now. */
+    private ScreenFrame.Item at(ScreenFrame frame,int id){
+        ScreenFrame.Item i=origin==null||id<0?null:origin.get(id);
+        return i==null||frame==null?null:frame.match(i);
     }
     /** Google's own sheets, among them the one that turns location on for an app. */
     private static final String GOOGLE="com.google.android.gms";
     /** Consequences belong to the person: one tap on Halo's own bar, which no app or planner can press. */
-    private boolean needsYou(ScreenFrame frame,ScreenFrame.Item item,HaloPlanner.Step s){
+    private boolean needsYou(ScreenFrame frame,ScreenFrame.Item item,HaloPlanner.Step s){return weighs(frame,item,s)&&(Approval.asked(service)||always(frame,item,s));}
+    /** With the questions bypassed, these still wait: money, ending an account or wiping the phone, and switches that protect it. */
+    private static boolean always(ScreenFrame frame,ScreenFrame.Item item,HaloPlanner.Step s){
+        if(s.verb.equals("type"))return false;
+        StringBuilder page=new StringBuilder();
+        for(ScreenFrame.Item i:frame.of(item).items)page.append(i.label).append('\n');
+        if(s.verb.equals("enter"))return frame.web(item)&&Guard.costs(page.toString());
+        boolean settings=Guard.settings(item.pkg)&&!item.pkg.equals(GOOGLE);
+        if((item.toggle||settings)&&Guard.guarded(item.label)||settings&&Guard.agrees(item.label)&&weighty(frame,item))return true;
+        return Guard.always(item.label,item.unnamed,page.toString());
+    }
+    private boolean weighs(ScreenFrame frame,ScreenFrame.Item item,HaloPlanner.Step s){
         if(s.verb.equals("enter")){
             String text=typed(frame,item);
             return !((Guard.search(item.label+" "+item.id)||hunt.equals(item.pkg+"\n"+text.trim()))&&Guard.says(said,text));
@@ -777,17 +865,21 @@ final class ScreenEngine {
     }
     /** Name the step first, so there is always a moment to stop it. */
     private void perform(String title,String about,Runnable act){enter("acting");show(true,title,about,null,null);later(PAUSE,act);}
-    private void handover(String what){
+    private void handover(String what,ScreenFrame.Item item,ScreenFrame frame){
         queue.clear();enter("yours");extend();
         boolean question=asked();
         show(false,question?"Your tap":"Your turn",question?"":"I’m done",brief(what,130),()->back("The user took a turn: "+what));
         if(question)later(700,()->watch(what));
         later(300000,()->finish("Stopped","No response, so this task was stopped."));
+        // Without a control from the planner, a password or code field is the likely place.
+        if(item==null&&frame!=null&&!question)for(ScreenFrame.Item i:frame.items)if(i.kind.equals("secret")){item=i;break;}
+        if(item!=null)point(item.node,item.kind.matches("secret|type")?"Fill this in":item.kind.equals("tap")?"Tap here":"Look here");
     }
     /** Android wants an answer, for example about location. The person gives it, and Halo notices when they have. */
     private void permission(){
         queue.clear();enter("yours");extend();
         show(false,"Your tap","","Choose an answer below. Space Dive will carry on after that.",null);
+        later(350,()->frame("Choose here"));
         later(500,()->answered(0));later(300000,()->finish("Stopped","No response, so this task was stopped."));
     }
     private static final String DECIDED="It may have been allowed or refused. If it was refused or is blocked, that is the user's decision: do not ask again or change it, and finish with what is possible.";
@@ -828,7 +920,9 @@ final class ScreenEngine {
         if(inference!=null){inference.interrupt();inference=null;}
         if(!title.equals("Over to you"))review(title.equals("Done"));
         queue.clear();service.watch(false);
-        report=text.isEmpty()?title:text;recorded=SystemClock.elapsedRealtime();lastGoal=goal;
+        report=text.isEmpty()?title:text;recorded=SystemClock.elapsedRealtime();
+        // Nothing about a private app is kept.
+        if(!title.equals("Over to you")&&goal!=null)Memory.add(service,goal,title.equals("Done")?report:title+": "+report);
         if(title.equals("Over to you"))text+=dropped();
         String body=text.isEmpty()?null:brief(text,400);
         lastTitle=title;lastBody=body;

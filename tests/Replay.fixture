@@ -43,8 +43,11 @@ public class Replay {
   // Every word that was said can be read, then the pill closes again.
   String all="search the web for the longest railway platform in India and then tell me how long it is and when it was opened to the public";
   fresh("wait","done ok");Phone.link.skydive();Ear.part(all);check(HaloOverlay.line.equals("“"+all+"”"),"The whole request is on the pill");Ear.say(all);Handler.advance(1500);check(HaloOverlay.line.contains(all),"It stays while work begins");
-  fresh();Phone.link.skydive();Handler.advance(70000);phase("listening");check(Ear.open!=null&&!HaloOverlay.glowing,"Silence rests the glow, not the microphone");Handler.advance(1800000);phase("idle");check(Ear.open==null&&!HaloOverlay.up,"A long silence ends listening");
-  fresh();Phone.link.skydive();Ear.Heard h=Ear.open;Ear.open=null;h.trouble("Another app is using the microphone.");phase("waiting");check(HaloOverlay.line.contains("microphone"),"Says what is wrong");check(!HaloOverlay.glowing,"No glow while waiting");int n=Ear.sessions;HaloOverlay.tap.run();check(Ear.sessions==n+1,"Tap to try again");phase("listening");
+  fresh();Phone.link.skydive();Handler.advance(100000);check(HaloOverlay.glowing&&HaloOverlay.side.equals("Listening"),"Ready for well over a minute");Handler.advance(90000);phase("listening");check(Ear.open!=null&&!HaloOverlay.glowing,"Silence rests the glow, not the microphone");Handler.advance(1800000);phase("idle");check(Ear.open==null&&!HaloOverlay.up,"A long silence ends listening");
+  // A fault does not ask for a tap. It is tried again by itself, and only said when it lasts.
+  fresh();Phone.link.skydive();Ear.Heard h=Ear.open;int n=Ear.sessions;Ear.open=null;h.trouble("Another app is using the microphone.");phase("listening");check(!HaloOverlay.side.contains("Tap")&&!HaloOverlay.line.contains("microphone"),"A short fault is not worth a word");Handler.advance(1000);check(Ear.sessions==n+1&&Ear.open!=null,"It tries again at once");
+  for(int i=0;i<8;i++){h=Ear.open;if(h!=null){Ear.open=null;h.trouble("Another app is using the microphone.");}Handler.advance(1000);}phase("listening");check(HaloOverlay.line.contains("microphone"),"Says what is wrong when it lasts");Handler.advance(8000);phase("listening");check(Ear.open!=null&&HaloOverlay.line.equals("Listening"),"And forgets it when it works again");
+  for(int i=0;i<200&&!Phone.link.screen.phase.equals("waiting");i++){h=Ear.open;if(h!=null){Ear.open=null;h.trouble("Another app is using the microphone.");}Handler.advance(1000);}phase("waiting");check(!HaloOverlay.glowing,"After three minutes it gives up");n=Ear.sessions;HaloOverlay.tap.run();check(Ear.sessions==n+1,"Tap to try again");phase("listening");
   fresh();Phone.link.skydive();Ear.say("never mind");phase("idle");did();
   fresh();Context.prefs.put("paused",true);Phone.link=new ChatLinkService();Phone.link.onServiceConnected();check(!Phone.link.skydive()&&Ear.open==null,"Paused Halo does not start");
   fresh();KeyguardManager.locked=true;check(!Phone.link.skydive(),"Locked phone does not start");
@@ -85,7 +88,7 @@ public class Replay {
   Handler.advance(400000);check(!Phone.link.screen.phase.equals("yours"),"Does not wait for ever");
   ask("read the mail app","open Mail","done ok");int before=HaloPlanner.calls;HaloPlanner.plan.add("done It is empty.");Ear.say("what does it say");Handler.advance(9000);
   check(HaloPlanner.calls==before+1&&HaloPlanner.earlier.contains("ok"),"A follow-up knows the last result");
-  Phone.lock.onReceive(null,null);HaloPlanner.plan.add("done ok");dive("and now what");Handler.advance(9000);check(HaloPlanner.earlier.isEmpty(),"Locking the phone forgets it");
+  Phone.lock.onReceive(null,null);HaloPlanner.plan.add("done ok");dive("and now what");Handler.advance(9000);check(HaloPlanner.earlier.contains("what does it say")&&HaloPlanner.earlier.contains("It is empty.")&&HaloPlanner.earlier.indexOf("read the mail app")<HaloPlanner.earlier.indexOf("what does it say"),"Earlier requests are remembered, oldest first, also after the phone was locked");
  }
  static void handsfree(){
   ask("read the mail app","open Mail","done ok");check(Ear.open!=null&&HaloOverlay.side.equals("Listening")&&!HaloOverlay.glowing&&quiet(),"Listens after a result, reading no app");
@@ -121,13 +124,30 @@ public class Replay {
   // The folded pill opens to the last result.
   ask("read the mail app","open Mail","done Two new messages.");Handler.advance(20000);check(HaloOverlay.line.equals("Listening"),"The result folds away");HaloOverlay.tap.run();check(HaloOverlay.line.contains("Two new messages")&&HaloOverlay.title.equals("Done"),"A tap opens it again: "+HaloOverlay.line);phase("result");Handler.advance(20000);check(HaloOverlay.line.equals("Listening"),"And it folds again");
   // Long after the last result, only words that sound like a request leave the phone.
-  ask("read the mail app","open Mail","done ok");Handler.advance(60000);n=HaloPlanner.calls;Ear.say("did you see the match yesterday");check(!HaloOverlay.line.contains("match"),"Late talk is not shown");Handler.advance(3000);phase("result");check(HaloPlanner.calls==n&&Ear.open!=null,"Talk stays on the phone");
+  ask("read the mail app","open Mail","done ok");Handler.advance(200000);n=HaloPlanner.calls;Ear.say("did you see the match yesterday");check(!HaloOverlay.line.contains("match"),"Late talk is not shown");Handler.advance(3000);phase("result");check(HaloPlanner.calls==n&&Ear.open!=null,"Talk stays on the phone");
   HaloPlanner.plan.add("done It is empty.");Ear.say("check if there is any new mail");Handler.advance(4000);check(HaloPlanner.calls==n+1&&HaloOverlay.title.equals("Done"),"A late request still works");Handler.advance(200000);check(Ear.open!=null,"Each request starts the time again");
   // Music, videos and calls are not transcribed.
-  ask("read the mail app","open Mail","done ok");AudioManager.music=true;Ear.say("open the door she said");Handler.advance(3000);check(Ear.open==null&&HaloOverlay.side.equals("Tap to talk"),"Does not listen to a video");
+  ask("read the mail app","open Mail","done ok");n=HaloPlanner.calls;AudioManager.music=true;Ear.say("did you see the match yesterday");Handler.advance(3000);check(HaloPlanner.calls==n&&Ear.open!=null&&HaloOverlay.side.equals("Listening"),"Beside a video only a clear request counts, and listening goes on");
+  HaloPlanner.plan.add("done It is empty.");Ear.say("check if there is any new mail");Handler.advance(4000);check(HaloPlanner.calls==n+1&&HaloPlanner.unsure,"A request over music works, and the planner knows it may be the music");
+  Handler.advance(170000);check(Ear.open!=null,"Music does not end listening for three minutes");Handler.advance(20000);check(Ear.open==null&&HaloOverlay.side.equals("On hold"),"Then it does not listen to a video");
   AudioManager.music=false;Handler.advance(3000);check(Ear.open!=null&&HaloOverlay.side.equals("Listening"),"Listens again when it is quiet");
-  AudioManager.music=true;fresh("wait");HaloPlanner.loop=true;dive("play something in mail");Handler.advance(9000);check(Ear.open==null,"Nor while working");AudioManager.music=false;Handler.advance(4000);check(Ear.open!=null,"Resumes while working");
+  AudioManager.music=true;fresh("wait");HaloPlanner.loop=true;dive("play something in mail");Handler.advance(5000);n=HaloPlanner.goal.length();Ear.say("I never said that to him");Handler.advance(3000);check(Ear.open!=null&&!HaloPlanner.goal.contains("never said"),"Talk in a video does not change the task");AudioManager.music=false;
   AudioManager.mode=2;ask("read the mail app","open Mail","done ok");Handler.advance(2000);check(Ear.open==null,"Not during a call");AudioManager.mode=0;
+ }
+ static void marks(){
+  fresh();int t=Tone.played;Phone.link.skydive();check(Tone.played==t+1&&HaloOverlay.mode==HaloOverlay.READY,"One start sound, and the ready light");Ear.say("open clock");check(HaloOverlay.mode==HaloOverlay.WORK,"Working has its own light");Handler.advance(3000);check(HaloOverlay.mode==HaloOverlay.READY&&Tone.played==t+1,"Ready again, without another sound");Handler.advance(100000);check(Tone.played==t+1,"No sound at a pause");
+  go("fill in the trip form","open Chrome","tap Submit form");phase("asking");check(HaloOverlay.mode==HaloOverlay.YOURS&&HaloOverlay.spot!=null&&HaloOverlay.spot.centerY()==submit.y,"The button that waits for approval is outlined");
+  submit.y=1200;Handler.advance(400);check(HaloOverlay.spot.centerY()==1200,"The outline follows it");submit.visible=false;Handler.advance(400);check(HaloOverlay.spot==null,"And goes when it is out of sight");submit.visible=true;Handler.advance(400);Phone.front=mail;Handler.advance(400);check(HaloOverlay.spot==null,"It never points into another app");
+  go("fill in the trip form","open Chrome","tap Submit form","done ok");HaloOverlay.tap.run();check(HaloOverlay.spot==null,"No outline once it is answered");
+  go("sign up","open Chrome","yours Type your password here");phase("yours");check(HaloOverlay.spot.centerY()==secret.y&&HaloOverlay.tag.equals("Fill this in"),"A hand-over finds the password field by itself");
+  go("sign up","open Chrome","yours Type your city here @ City");check(HaloOverlay.spot.centerY()==480&&HaloOverlay.tag.equals("Fill this in"),"Or the field the planner means");
+  ask("fill in the form","open Chrome","ask What is your name? @ Full name","type Full name=Asha","done Filled.");check(HaloOverlay.mode==HaloOverlay.YOURS&&HaloOverlay.spot.centerY()==name.y,"A question shows its field");Ear.say("Asha");check(HaloOverlay.spot==null&&HaloOverlay.mode==HaloOverlay.WORK,"Until it is answered");
+  go("sign up","open Chrome","yours Do it @ Nothing like this");check(HaloOverlay.up,"An unknown place is simply not marked");
+  // What the planner notes comes back to it, and only the newest.
+  fresh("note Logged in, next the form ; wait","note Form open, name is missing ; wait","wait","done ok");dive("do it in mail");Phone.front=mail;Handler.advance(3000);check(HaloPlanner.history.startsWith("Your note: Logged in, next the form\n"),"A note comes back");Handler.advance(4000);check(HaloPlanner.history.startsWith("Your note: Form open, name is missing\n")&&!HaloPlanner.history.contains("Logged in"),"The newest replaces it");
+  Handler.advance(9000);HaloPlanner.plan.add("done ok");Ear.say("now archive the first one");Handler.advance(3000);check(!HaloPlanner.history.contains("Your note")&&HaloPlanner.earlier.contains("do it in mail"),"A new task starts without the note, but knows what was asked");
+  Memory.all.clear();fresh("open HDFC");dive("check my balance");Handler.advance(5000);check(Memory.tell(null).isEmpty(),"Nothing about a bank app is remembered");
+  ask("my one time password is 4821 type it in mail","open Mail","done ok");check(Memory.tell(null).isEmpty(),"Nor anything with a password or a code");
  }
  static AccessibilityNodeInfo prompt(String pkg,String question,String... buttons){AccessibilityNodeInfo w=Phone.window(pkg);Phone.text(w,question,200);int y=300;for(String b:buttons){Phone.button(w,b,y);y+=100;}return w;}
  static void answer(String said,AccessibilityNodeInfo w,String plan,String want){fresh(plan,"done ok");Phone.front=w;dive(said);Handler.advance(4000);if(want.isEmpty()){phase("asking");did();}else did(want);}
@@ -370,5 +390,28 @@ public class Replay {
   w=page("chat","Asha","_Message","*Send");fresh("tap Send","wait");Phone.front=w;dive("send it");until("Confirm");Handler.advance(1000);HaloOverlay.tap.run();Handler.advance(3000);did("TAP Send");
   w=page("box","Offer","*Delete","Tax papers","*Delete");fresh("tap Delete","wait");Phone.front=w;dive("clean up");until("Confirm");Handler.advance(1000);w.children.get(0).y=400;w.children.get(1).y=500;w.children.get(2).y=200;w.children.get(3).y=300;Collections.swap(w.children,0,2);Collections.swap(w.children,1,3);HaloOverlay.tap.run();Handler.advance(3000);did();
  }
- public static void main(String[] a){start();form();enter();people();handsfree();aside();prompts();limits();moving();stop();local();flow();mute();apps();controls();split();learning();hostile();System.out.println(count+" whole-task checks passed");}
+ static void goes(String said,AccessibilityNodeInfo w,String plan,String did){fresh(plan,"done ok");Phone.front=w;dive(said);Handler.advance(6000);did(did);}
+ /** With the questions turned off, most presses go ahead. Money, accounts and the phone's own protection still wait. */
+ static void trusted(){
+  Approval.on=false;
+  goes("install the app",page("com.android.vending","Space Game","Contains ads · In-app purchases","*Install"),"tap Install","TAP Install");
+  for(String s:new String[]{"Send","Delete","Post","Share","Call","Follow","Allow","Uninstall","Turn off","Download","Submit","Book now","Reset filters","भेजें"})goes("go on",page("shop","Notes","*"+s),"tap "+s,"TAP "+s);
+  AccessibilityNodeInfo w=page("chat","Asha","You owe me ₹500","_Message","*Send");w.children.get(2).text="On my way";goes("send it",w,"tap Send","TAP Send");
+  for(String s:new String[]{"Pay","Buy","Place order","Subscribe","₹299.00","Delete my account","Erase all data","Comprar","Start free trial","Checkout"})asks("go on",page("shop","*"+s),"tap "+s);
+  for(String s:new String[]{"Confirm","Accept","Submit","Request Go Sedan","Swipe to continue","Book now","Upgrade","जारी रखें"})asks("go on",page("shop","Total ₹4,999","*"+s),"tap "+s);
+  for(String s:new String[]{"OK","Continue","Yes"})asks("go on",page("shop","Pay ₹4,999 with your saved card?","*"+s),"tap "+s);
+  asks("go on",page("shop","Deleting your account cannot be undone","*Delete"),"tap Delete");
+  for(String s:new String[]{"USB debugging","Install unknown apps","Accessibility"}){w=page("com.android.settings","*"+s);w.children.get(0).check=true;asks("go on",w,"tap "+s);}
+  asks("go on",page("com.android.settings","Turn on device admin?","*OK"),"tap OK");
+  goes("go on",page("com.google.android.gms","Choose what to share","*Allow"),"tap Allow","TAP Allow");asks("go on",page("com.google.android.gms","Pay ₹4,999","*Continue"),"tap Continue");
+  // Details go in by placeholder, and come out of the screen text again.
+  Details.all.put("name","Asha Rao");Details.all.put("email","asha@example.com");
+  w=page("web","_Email","_First name");fresh("type Email={email} ; type First name={first_name}","wait","done ok");Phone.front=w;dive("sign me up");Handler.advance(9000);
+  check(w.children.get(0).text.equals("asha@example.com")&&w.children.get(1).text.equals("Asha"),"Filled from the saved details");check(!shared().contains("asha@example.com")&&shared().contains("{email}"),"The planner does not see the address: "+shared());
+  fresh("type Phone={phone}","done ok");w=page("web","_Phone");Phone.front=w;dive("sign me up");Handler.advance(4000);did();check(HaloPlanner.history.contains("not saved"),"A detail that is not saved");
+  refused("look at this","ask What is your card PIN?");
+  Approval.on=true;w=page("web","_Email");asks("sign me up",w,"type Email={email}");check(HaloOverlay.line.contains("asha@example.com"),"Shows what it would type");Details.all.clear();
+  asks("install the app",page("com.android.vending","Space Game","*Install"),"tap Install");
+ }
+ public static void main(String[] a){start();form();enter();people();handsfree();aside();prompts();limits();moving();stop();local();flow();mute();apps();controls();split();learning();hostile();trusted();marks();System.out.println(count+" whole-task checks passed");}
 }

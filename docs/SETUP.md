@@ -19,9 +19,20 @@ Google Play Protect may warn about the app or block it, because it uses accessib
 
 ## 2. Turn on accessibility access
 
-Open **Space Dive**, tap **Set up**, then turn on **Space Dive** in the list Android shows. On Samsung phones it is under **Installed apps**.
+Open **Space Dive**, tap **Set up**, then **Open settings**. Android's accessibility page opens, with a small guide floating above it that shows what to tap:
 
-If Android says the setting is restricted:
+| Samsung | Most other phones |
+|---|---|
+| 1. **Installed apps** | 1. **Space Dive**, under Downloaded apps |
+| 2. **Space Dive** | 2. Turn on the switch |
+| 3. Turn on the switch | 3. **Allow** |
+| 4. **Allow** | |
+
+You only need the main switch. Leave **Space Dive shortcut** off. When it is on, the guide closes and brings you back.
+
+The guide cannot see Android's page, so it repeats the steps instead of following you. Drag it away if it covers a button.
+
+If the switch is greyed out, or Android says the setting is restricted, tap **The switch is greyed out** in Space Dive. Or do it by hand:
 
 1. Open **Settings > Apps > Space Dive**.
 2. Tap the three dots at the top, then **Allow restricted settings**.
@@ -35,15 +46,28 @@ Tap **Set up** again. It shows only what is still missing.
 
 ## 4. Try it
 
-Tap **Start** and say "Turn on the torch". That works without an account. Then try "Set an alarm for 7 tomorrow morning".
+Tap the start button and say "Turn on the torch". That works without an account. Then try "Set an alarm for 7 tomorrow morning".
 
-You can also start from the Quick Settings tile, or hold the app icon for its shortcut.
+You can also start from the home screen widget (open **Home screen widget** in Space Dive), the Quick Settings tile, or hold the app icon for its shortcut.
+
+## 5. Start with the power button
+
+This is optional. Android gives the long press to one digital assistant, usually Gemini, and only you can change it.
+
+1. In Space Dive, open **Power button** and tap **Choose Space Dive**.
+2. Select **Space Dive** in Android's list and confirm.
+3. Hold the power button in any app and speak.
+
+If the power menu opens instead, set the long press to the digital assistant. On Samsung phones this is under **Settings > Advanced features > Side button**. On Pixel phones it is under **Settings > System > Gestures > Press and hold power button**.
+
+The phone must be unlocked. "Hey Google" and Gemini's other features stop while another assistant is chosen. To go back, open **Power button** again and choose your old assistant.
 
 ## If something goes wrong
 
 | Problem | What to do |
 |---|---|
 | Accessibility access turns itself off | Force stop removes it, and so do some battery savers. Turn it on again, then set Space Dive's battery use to **Unrestricted**. On Xiaomi, OnePlus, Oppo, Realme and Vivo phones, also allow **Autostart**. See [dontkillmyapp.com](https://dontkillmyapp.com) |
+| It mishears names | Add your own English, such as English (India), to your phone's languages, and download that language in the speech recognition settings |
 | It does not hear you | Check that the pill is not muted. Download the English pack in your phone's speech recognition settings |
 | "Not set up" after an update | Open the app and tap **Set up** |
 | It stops in a banking app | That is on purpose. See [SECURITY.md](../SECURITY.md) |

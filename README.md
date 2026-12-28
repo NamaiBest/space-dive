@@ -11,10 +11,10 @@
 [![Android 12+](https://img.shields.io/badge/Android-12%2B-78F3F7)](docs/COMPATIBILITY.md)
 [![Download APK](https://img.shields.io/badge/download-APK-F0A8FF)](https://github.com/NamaiBest/space-dive/raw/main/download/SpaceDive.apk)
 
-Tap **Start** and say what you need. Space Dive opens your apps, taps, scrolls, types and fills in forms until it is done. The edge of the screen glows while it works, and a pill around the camera shows each step. It plans with **your own ChatGPT plan or Claude API key**, and it has no server in between.
+Tap the start button, the home screen widget or the power button, and say what you need. Space Dive opens your apps, taps, scrolls, types and fills in forms until it is done. Light goes slowly around the edge of the screen, soft while it listens, full while it works and amber when it needs you. A pill around the camera shows each step. It plans with **your own ChatGPT plan or Claude API key**, and it has no server in between.
 
 <p align="center">
-  <img src="assets/pill.webp" alt="The Space Dive pill during one task. It opens from the camera and listens, shows the words Open Messages and tell Asha I’m on my way, opens the app, taps and types while its logo changes shape, asks before it presses Send, reports that the message was sent, is muted and unmuted, and closes." width="860">
+  <img src="assets/pill.webp" alt="The Space Dive pill during one task. It opens from the camera and listens, shows the words Open Messages and tell Sam I’m on my way, opens the app, taps and types while its logo changes shape, asks before it presses Send, reports that the message was sent, is muted and unmuted, and closes." width="860">
 </p>
 
 > Note: This is an independent open-source project. It is not affiliated with, endorsed by or sponsored by OpenAI, Anthropic, Google or Samsung. Their names are used only to describe what it works with.
@@ -29,13 +29,16 @@ Partly proven. It is young, and it has run on one phone, a Galaxy S23. This is w
 |---|---|---|
 | Opening apps, a job search in LinkedIn, Calculator, Clock, a practice form, follow-ups, corrections | On the S23, versions 0.8 to 0.12, with test speech instead of a microphone | Worked |
 | Glow, pill, mute, two apps side by side | On the S23, version 0.13, started by hand | Worked |
+| The setup guide over Android's settings, the model list, Space Dive in Android's list of assistants | On the S23, version 0.15, up to the last tap that turns each one on | Worked |
+| Listening without a break: ten recorded requests with 165 seconds of quiet between them | On the S23, version 0.16, recordings fed to the app's own listening code | All ten heard in one session, a few words wrong |
 | Safety rules, whole tasks, a hostile planner | Automated, on a simulated phone | Pass |
 | Page and pill layout at 36 screen sizes | Drawn by the app's own code, not on those phones | [Results](docs/COMPATIBILITY.md#screen-sizes) |
 | Android 12 to 16 | Code checked for missing features | Nobody has run it there yet |
 | **A real voice in a real room** | | **Not tested yet** |
 | **A task planned by Claude** | | **Not tested yet** |
 | **Any other phone** | | **Not tested yet** |
-| **Version 0.14.0 as a whole on a phone** | | **Not tested yet** |
+| **The power button and the widget, and the light with a real voice** | | **Not tested yet** |
+| **A whole task on version 0.19.0** | | **Not tested yet** |
 
 If you try it on another phone, please send a [phone report](https://github.com/NamaiBest/space-dive/issues/new?template=phone-report.yml). [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) has the full table.
 
@@ -60,7 +63,10 @@ Most assistants answer questions. Space Dive uses the apps you already have, the
 It reads the labels Android gives to accessibility services, so it works with ordinary apps without special support from them.
 
 <p align="center">
-  <img src="assets/screens.png" alt="Four screens: the home page with the Start button, setup, the glow and pill while an app opens, and a request to allow pressing Send" width="100%">
+  <img src="assets/screens.png" alt="Four screens: the home page with the start button in front of streaming stars, light around the screen while it listens, the same light while it types a message, and a request to allow pressing Send with that button outlined in amber" width="100%">
+</p>
+<p align="center">
+  <img src="assets/launch.webp" alt="Space Dive starting. Light spreads from the power button around the edge of the screen and stays while it types a message. It turns amber and outlines the Send button while it waits for an OK." width="260">
 </p>
 <p align="center"><em>Drawn by the app's own code, with sample content.</em></p>
 
@@ -85,17 +91,19 @@ You can also [build it yourself](#build-it-yourself).
 
 ### 2. Set it up
 
-Open **Space Dive** and tap **Set up**. It asks for accessibility access, your account and the microphone, and shows only what is still missing. If Android calls the setting restricted, see [docs/SETUP.md](docs/SETUP.md#2-turn-on-accessibility-access).
+Open **Space Dive** and tap **Set up**. It asks for accessibility access, your account and the microphone, and shows only what is still missing. For accessibility access, a small guide floats over Android's settings and shows what to tap. If Android calls the setting restricted, see [docs/SETUP.md](docs/SETUP.md#2-turn-on-accessibility-access).
 
 ### 3. Say something
 
-Tap **Start**:
+Tap the start button:
 
 ```
 "Turn on the torch"
 "Set an alarm for 7 tomorrow morning"
 "Open LinkedIn and look for design jobs"
 ```
+
+To start from the home screen, open **Home screen widget** in Space Dive and add it. To start from any app, open **Power button** in Space Dive and choose it as your digital assistant in place of Gemini. Then hold the power button. [More about this](docs/SETUP.md#5-start-with-the-power-button).
 
 ### 4. Stop it
 
@@ -107,13 +115,16 @@ Tap the red button in the pill, say "stop", or lock the phone. It also stops lis
 |---|---|
 | **Apps** | "Open YouTube and play lo-fi music". "Linked in", "insta" and "my email" are understood too |
 | **Phone** | "Volume to 40 percent", "take a screenshot", "open Wi-Fi settings", "go back" |
-| **Forms** | "Fill in this form with my name, Asha Rao, and city, Jaipur" |
+| **Forms** | "Fill in this form with the name Alex and choose vegetarian" |
 | **Two apps** | "Open Clock and Calculator side by side", "leave split screen", "previous app" |
-| **Follow-ups** | "No, the other one", "that's wrong", "now do the same for Friday" |
+| **Follow-ups** | "No, the other one", "that's wrong", "now do the same for Friday", "send it to her instead" |
 
 - **It starts before you finish.** Say "open Uber" and Uber opens while you are still talking.
 - **It queues.** New requests wait in line. "+2 next" in the pill means two are waiting.
-- **It keeps listening** after each task. Tap the microphone in the pill to mute it.
+- **It keeps listening** after each task, without a tap and without a beep.
+- **It shows you where.** If it needs you, it outlines the field or button on the screen.
+- **It remembers** your last 20 requests for up to a week. You can clear them or turn this off.
+- **You can mute it.** Tap the voice button in the pill.
 
 ## File structure
 
@@ -123,6 +134,7 @@ space-dive/
 │   ├── AndroidManifest.xml            # Permissions and entry points
 │   ├── java/in/namai/halolink/
 │   │   ├── ChatLinkService.java       # The accessibility service
+│   │   ├── Mic.java                   # One unbroken recording, kept in memory only
 │   │   ├── Ear.java, Speech.java      # Listening, and acting before the sentence ends
 │   │   ├── Route.java, Control.java   # Simple commands, no account needed
 │   │   ├── PhoneCatalog.java          # Finds apps by how people say their names
@@ -132,7 +144,11 @@ space-dive/
 │   │   ├── HaloPlanner.java           # Instructions for the planner
 │   │   ├── Claude.java, PlanAuth.java # The two accounts
 │   │   ├── Lessons.java               # Learns from mistakes, on the phone
-│   │   ├── HaloOverlay.java           # The glow and the pill
+│   │   ├── Form.java, Details.java    # Your details for forms, encrypted on the phone
+│   │   ├── Recall.java, Memory.java   # Your recent requests, encrypted on the phone
+│   │   ├── HaloOverlay.java           # The light, the pill and the outline
+│   │   ├── Glass.java, Guide.java     # The look of the pages, and the floating setup guide
+│   │   ├── Assist.java, SpaceWidget.java # Start from the power button or the home screen
 │   │   └── ...
 │   └── res/                           # Icon, texts, shipped lessons
 ├── tests/                             # Tests and a simulated phone. No device needed
@@ -169,11 +185,11 @@ space-dive/
 - **The safety rules are code.** The AI proposes. It cannot switch off the check that asks you before something is sent or paid.
 - **You can see it working.** The glow and the pill show when it acts, and the red button stops it.
 - **It learns on your phone.** When something fails and it finds what works, it keeps a one-line hint for next time. You can read, delete or share these.
-- **Small enough to read.** Plain Java, no libraries, no Gradle, about 300 KB.
+- **Small enough to read.** Plain Java, no libraries, no Gradle, about 400 KB.
 
 ## What it will not do
 
-- **Press a button it recognises as sending, paying, posting, booking, deleting, calling or sharing without your tap.** Saying "yes" is not enough.
+- **Press a button it recognises as sending, paying, posting, booking, deleting, calling or sharing without your tap.** Saying "yes" is not enough. You can turn most of this off with **Permission mode**; spending money still needs your tap.
 - **Type words you did not say into a web page without your tap**, because a page can read what is typed.
 - **Read or type passwords, codes or card numbers.** You type them, and it continues.
 - **Work inside banking, payment, password or identity apps it knows.** It can open them and stops there.
@@ -228,6 +244,7 @@ This writes `SpaceDive.apk`. The first build makes a signing key at `~/.android/
 - It works on the screen in front of you, not in a small window or in the background.
 - A task ends after 10 minutes, 60 planning rounds, or five steps without effect.
 - There is no wake word.
+- Android's on-device speech recognition turns speech into text, because ChatGPT plans and Claude offer other apps no way to do it. It can mishear names. It works best with the speech model for your own English, such as Indian English. If that model is missing, Space Dive asks Android to download it and uses US English until then.
 - It is not on Google Play, whose rules do not allow accessibility access for this kind of app.
 
 ## Contributing

@@ -40,7 +40,7 @@ class AccessibilityService extends Context {
 class AccessibilityEvent {}
 class AccessibilityWindowInfo {
  static final int TYPE_APPLICATION=1;final AccessibilityNodeInfo root;final boolean focus;AccessibilityWindowInfo(AccessibilityNodeInfo r,boolean f){root=r;focus=f;}
- int getType(){return 1;} boolean isFocused(){return focus;} boolean isInPictureInPictureMode(){return false;} AccessibilityNodeInfo getRoot(){return root;}
+ int getType(){return 1;} void getBoundsInScreen(Rect r){if(root!=null)root.getBoundsInScreen(r);} boolean isFocused(){return focus;} boolean isInPictureInPictureMode(){return false;} AccessibilityNodeInfo getRoot(){return root;}
 }
 class Intent {
  static final int FLAG_ACTIVITY_NEW_TASK=1;static final String ACTION_SCREEN_OFF="off",ACTION_MAIN="main",CATEGORY_HOME="home";
@@ -117,10 +117,15 @@ class HaloOverlay {
  static final String shape="none";static Runnable stop,tap,mute;static String title="",line="",side="";static boolean up,glowing,bright,muted;
  HaloOverlay(Context c){}
  void show(boolean acting,boolean awake,String s,String right,String below,boolean off,Runnable t,Runnable m,Runnable x){title=s;side=right;line=below==null?right:below;tap=t;mute=m;stop=x;up=true;glowing=acting;bright=awake;muted=off;}
- void close(){up=glowing=bright=false;tap=stop=mute=null;}
+ void hear(float loud){}
+ static final int READY=0,WORK=1,YOURS=2;static int mode;static Rect spot;static String tag="";
+ void mode(int m){mode=m;} void point(Rect r,String t){spot=r;tag=t;}
+ void close(){spot=null;up=glowing=bright=false;tap=stop=mute=null;}
 }
+class Tone {static int played;static void play(Context c){played++;}}
+class Memory {static Recall all=new Recall();static void add(Context c,String a,String r){all.add(SystemClock.now,a,r);}static void wrong(Context c){all.wrong();}static String tell(Context c){return all.tell(SystemClock.now);}}
 class Ear {
- interface Heard {void words(String text,boolean ended);void trouble(String problem);}
+ interface Heard {void words(String text,boolean ended);void trouble(String problem);default void loud(float level){}}
  static Heard open;static int lastError,sessions;
  static boolean allowed(Context c){return true;} static boolean available(Context c){return true;}
  boolean open(){return open!=null;} void stop(){open=null;} void start(Context c,Heard h){open=h;sessions++;}
@@ -156,13 +161,15 @@ class PhoneCatalog {
 }
 class SplitActivity {static boolean works=true;static boolean waiting;static void stop(){waiting=false;}static boolean open(Context c,PhoneCatalog a,PhoneCatalog b){waiting=true;Phone.log("SPLIT "+a.name+" + "+b.name);if(works)Phone.halves(a.page,b.page);return true;}}
 class ScreenSettings {}
+class Details {static Map<String,String> all=new HashMap<>();static Map<String,String> get(Context c){return all;}}
+class Approval {static boolean on=true;static boolean asked(Context c){return on;}}
 class Planner {static boolean ready(Context c){return PlanAuth.on;}static String name(Context c){return "ChatGPT";}static String company(Context c){return "OpenAI";}static String account(Context c){return "ChatGPT account";}static boolean claude(Context c){return false;}}
 class Claude {static boolean connected(Context c){return false;}}
 class LessonBook {static Lessons book=new Lessons();static boolean on=true;static int saves;static boolean on(Context c){return on;}static Lessons get(Context c){return book;}static void save(Context c){saves++;}static String version(Context c,String p){return "7";}}
 class PlanAuth {static boolean on=true;static boolean connected(Context c){return on;}}
 class PlanAuthProtocol {static class Problem extends IOException {Problem(String s){super(s);}}}
 class HaloPlanner {
- static final class Step {final String verb,value;final int index;String lesson="",about="";Step(String v,int i,String a){verb=v;index=i;value=a;}}
+ static final class Step {final String verb,value;final int index;String lesson="",about="",note="";Step(String v,int i,String a){verb=v;index=i;value=a;}}
  static final class Trouble extends IOException {final boolean retry;Trouble(String s,boolean again){super(s);retry=again;}}
  // One answer per entry. Steps are separated by " ; ", written "verb label" or "verb label=words".
  static final Deque<String> plan=new ArrayDeque<>();static final List<String> shared=new ArrayList<>();
@@ -170,16 +177,18 @@ class HaloPlanner {
  static List<Step> next(Context c,String g,String a,String s,String h,String e,boolean u,String n,String tips)throws Exception{
   unsure=u;named=n;notes=tips;calls++;shared.add(a+"\n"+s);history=h;earlier=e;goal=g;
   if(plan.isEmpty())throw new IOException();
-  String all=loop?plan.peek():plan.poll();List<Step> out=new ArrayList<>();
+  String all=loop?plan.peek():plan.poll();List<Step> out=new ArrayList<>();String pad="";
   if(all.equals("LOST"))throw new Trouble("Lost",true);if(all.equals("LIMIT"))throw new Trouble("You’ve reached your ChatGPT usage limit. Try again later.",false);
   for(String step:all.split(" ; ")){
    String verb=step.split(" ")[0],rest=step.contains(" ")?step.substring(step.indexOf(' ')+1):"",words="";
-   if(verb.matches("open|phone|done|stop|back|home|wait|ask|yours|ignore")){String[] l=rest.split(" \\|\\| ");Step x=new Step(verb,-1,l[0]);if(l.length>1){x.about=l[1].split(": ")[0];x.lesson=l[1].split(": ",2)[1];}out.add(x);continue;}
+   if(verb.equals("note")){pad=rest;continue;}
+   int spot=-1;if(verb.matches("ask|yours")&&rest.contains(" @ ")){String l=rest.split(" @ ")[1];rest=rest.split(" @ ")[0];for(String row:s.split("\n"))if(row.matches("\\d+ \\w+ \\Q"+l+"\\E( .*)?"))spot=Integer.parseInt(row.split(" ")[0]);}
+   if(verb.matches("open|phone|done|stop|back|home|wait|ask|yours|ignore")){String[] l=rest.split(" \\|\\| ");Step x=new Step(verb,spot,l[0]);if(l.length>1){x.about=l[1].split(": ")[0];x.lesson=l[1].split(": ",2)[1];}out.add(x);continue;}
    if(rest.contains("=")){words=rest.substring(rest.indexOf('=')+1);rest=rest.substring(0,rest.indexOf('='));}
    int id=999;for(String row:s.split("\n"))if(row.matches("\\d+ \\w+ \\Q"+rest+"\\E( .*)?")&&!row.contains(" read ")){id=Integer.parseInt(row.split(" ")[0]);break;}
    out.add(new Step(verb,id,words));
   }
-  return out;
+  out.get(0).note=pad;return out;
  }
 }
 final class Phone {

@@ -6,7 +6,7 @@ import android.app.Activity;
 import android.app.KeyguardManager;
 import android.content.*;
 import android.content.pm.*;
-import android.graphics.*;
+import android.graphics.Color;
 import android.graphics.drawable.*;
 import android.net.Uri;
 import android.os.Bundle;
@@ -17,11 +17,12 @@ import java.util.Collections;
 
 /** Starts Skydive and gets out of the way. If something is missing, shows the one next setup step. */
 public final class SkydiveActivity extends Activity {
-    private static final int MATCH=-1,FIT=-2;
-    private static final int WHITE=0xfff6f7ff,SOFT=0xffbecae2;
     private static final String START="in.namai.halolink.SKYDIVE",ID="halo-skydive";
-    private TextView hint,title;
-    private Button next;
+    /** Set when the power button was held, so the light starts from there. */
+    static final String POWER="power";
+    private LinearLayout stack,buttons;
+    private TextView count,title,hint;
+    private Guide picture;
     private boolean resumed,wanted,done;
 
     static Intent compose(Context c){
@@ -38,7 +39,7 @@ public final class SkydiveActivity extends Activity {
             ShortcutManager m=c.getSystemService(ShortcutManager.class);
             if(m==null)return;
             ShortcutInfo info=new ShortcutInfo.Builder(c,ID).setShortLabel("Start").setLongLabel("Start Space Dive")
-                .setActivity(new ComponentName(c,MainActivity.class)).setIcon(Icon.createWithResource(c,R.drawable.halo))
+                .setActivity(new ComponentName(c,MainActivity.class)).setIcon(android.graphics.drawable.Icon.createWithResource(c,R.drawable.halo))
                 .setIntent(compose(c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)).build();
             for(ShortcutInfo s:m.getDynamicShortcuts())
                 if(ID.equals(s.getId())&&"Start".contentEquals(s.getShortLabel())&&s.getIntent()!=null&&START.equals(s.getIntent().getAction()))return;
@@ -46,78 +47,74 @@ public final class SkydiveActivity extends Activity {
         }catch(RuntimeException unavailable){/* Some launchers omit app shortcuts. */}
     }
 
-    private int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
-    private GradientDrawable panel(int radius,int line,int... colors){
-        GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,colors);
-        g.setCornerRadius(dp(radius));if(line!=0)g.setStroke(dp(1),line);return g;
-    }
-    private Button button(String label,View.OnClickListener action){
-        Button b=new Button(this);
-        b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));
-        b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
-        b.setAllCaps(false);b.setLetterSpacing(0);b.setTextSize(16);
-        b.setTextColor(SOFT);b.setText(label);b.setBackgroundTintList(null);Motion.press(b);
-        b.setBackgroundColor(Color.TRANSPARENT);b.setPadding(dp(8),dp(10),dp(8),dp(10));
-        b.setOnClickListener(action);b.setFilterTouchesWhenObscured(true);return b;
-    }
+    /** Everything a first task needs. */
+    static boolean ready(Context c){return ChatLinkService.available()&&Planner.ready(c)&&Ear.allowed(c)&&Ear.available(c);}
+    private int dp(int v){return Glass.dp(this,v);}
     private void card(){
-        if(hint!=null)return;
-        Window w=getWindow();w.setDimAmount(.44f);
-        ScrollView scroll=new ScrollView(this);
-        LinearLayout stack=new LinearLayout(this);stack.setOrientation(LinearLayout.VERTICAL);
-        stack.setPadding(dp(19),dp(13),dp(19),dp(19));
-        stack.setBackground(panel(26,0x51b7c8ff,0xf733315a,0xf7111c33,0xf71b3545));
-        scroll.addView(stack,new ScrollView.LayoutParams(MATCH,FIT));
+        if(stack!=null)return;
+        ScrollView scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);
+        stack=Glass.stack(this);stack.setPadding(dp(20),dp(22),dp(20),dp(16));
+        scroll.addView(stack,new ScrollView.LayoutParams(-1,-2));
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
-        HaloMark mark=new HaloMark(this);
-        top.addView(mark,new LinearLayout.LayoutParams(dp(31),dp(31)));
-        title=new TextView(this);title.setTextSize(20);title.setTextColor(WHITE);
-        title.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));title.setPadding(dp(9),0,0,0);
-        top.addView(title,new LinearLayout.LayoutParams(0,FIT,1));
-        Button cancel=button("Not now",v->finish());cancel.setTextSize(14);
-        // With very large text, the title needs the whole row.
-        boolean large=getResources().getConfiguration().fontScale>1.3f;
-        if(!large)top.addView(cancel,new LinearLayout.LayoutParams(FIT,FIT));
+        top.addView(new HaloMark(this),new LinearLayout.LayoutParams(dp(26),dp(26)));
+        count=Glass.text(this,"",14,Glass.SOFT,true);count.setPadding(dp(10),0,0,0);
+        top.addView(count,new LinearLayout.LayoutParams(0,-2,1));
         stack.addView(top);
-        hint=new TextView(this);hint.setTextSize(15);hint.setTextColor(SOFT);hint.setLineSpacing(dp(3),1);
-        hint.setPadding(dp(2),dp(9),dp(2),dp(17));hint.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        stack.addView(hint);
-        next=button("",null);
-        next.setTextColor(0xff0e192e);next.setMinHeight(dp(54));
-        next.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x40ffffff),
-            panel(17,0,0xffc7baff,0xffa6dbff,0xff88f2df),null));
-        stack.addView(next,new LinearLayout.LayoutParams(MATCH,FIT));
-        if(large)stack.addView(cancel,new LinearLayout.LayoutParams(MATCH,FIT));
+        title=Glass.text(this,"",25,Glass.TEXT,true);Glass.add(stack,title,18);
+        hint=Glass.text(this,"",15,Glass.SOFT,false);hint.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        Glass.add(stack,hint,10);
+        buttons=Glass.stack(this);Glass.add(stack,buttons,22);
         setContentView(scroll);
-        w.setLayout(Math.min(dp(448),getResources().getDisplayMetrics().widthPixels-dp(26)),FIT);
+        scroll.setBackground(Glass.sheet(this,Glass.lift(getWindow())));scroll.setClipToOutline(true);
     }
-    private void step(String name,String message,String label,Runnable action){
-        card();title.setText(name);hint.setText(message);next.setText(label);
-        next.setOnClickListener(v->{if(!locked())action.run();});
+    /** n: which of the three setup steps this is, or 0. */
+    private void step(int n,String name,String message,String label,Runnable action){
+        card();count.setText(n==0?"Space Dive":"Step "+n+" of 3");title.setText(name);hint.setText(message);
+        if(picture!=null){stack.removeView(picture);picture=null;}
+        buttons.removeAllViews();
+        buttons.addView(Glass.primary(this,label,v->{if(!locked())action.run();}),new LinearLayout.LayoutParams(-1,-2));
+        Glass.add(buttons,Glass.plain(this,"Not now",v->finish()),6);
+    }
+    /** Shows what to tap before Android's own page opens. The same picture then floats above that page. */
+    private void show(String what){
+        // On a short screen or with very large text, the button matters more. The floating guide still shows it all.
+        android.content.res.Configuration c=getResources().getConfiguration();if(c.screenHeightDp<600||c.fontScale>1.5f)return;
+        picture=new Guide(this,what);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(212));p.topMargin=dp(18);
+        stack.addView(picture,stack.indexOfChild(buttons),p);
     }
     private boolean locked(){return getSystemService(KeyguardManager.class).isKeyguardLocked();}
+    private void guide(String what){
+        // Turning it on must not start the microphone by itself. The person taps Start for that.
+        wanted=false;Guide.open(this,what);
+    }
     private void open(Intent i){try{startActivity(i);}catch(RuntimeException e){PhoneExecutor.toast(this,"Open Settings to continue.");}}
 
     /** One missing thing at a time, in the order a new phone needs them. */
     private void advance(){
         if(!resumed||done||isFinishing())return;
         if(locked()){finish();return;}
-        if(!Ear.available(this)){step("Not supported","Space Dive needs on-device speech recognition, which this phone doesn’t have.","Close",this::finish);return;}
+        if(!Ear.available(this)){step(0,"Not supported","Space Dive needs on-device speech recognition, which this phone doesn’t have.","Close",this::finish);return;}
         if(!ChatLinkService.available()){
-            step("Turn on Space Dive","In Accessibility, open Installed apps and turn on Space Dive. This lets it see and use the app on your screen while it works."
-                +(android.os.Build.VERSION.SDK_INT>=33?" If the switch is greyed out, open Settings, Apps, Space Dive, then the menu at the top, and choose Allow restricted settings.":""),"Open Accessibility",
-                ()->open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));return;
+            boolean held=Guide.held(this);
+            step(1,"Turn on accessibility",held?"Android holds this back for apps installed from a file. Allow it once, then turn on Space Dive.":"This lets Space Dive see and use the app on your screen while it works. A small guide stays on screen to show you what to tap.",
+                held?"Allow restricted settings":"Open settings",()->guide(held?Guide.RESTRICTED:Guide.ACCESS));
+            show(held?Guide.RESTRICTED:Guide.ACCESS);
+            // The way around, for when Android and this page disagree.
+            if(android.os.Build.VERSION.SDK_INT>=33)Glass.insert(buttons,Glass.plain(this,held?"I’ve already allowed it":"The switch is greyed out",v->guide(held?Guide.ACCESS:Guide.RESTRICTED)),1);
+            return;
         }
-        if(!ChatLinkService.enabled()){step("Paused","Space Dive is paused.","Resume",()->{ChatLinkService.pauseLink(false);advance();});return;}
+        if(!ChatLinkService.enabled()){step(0,"Space Dive is paused","It won’t listen or use your phone until you resume.","Resume",()->{ChatLinkService.pauseLink(false);advance();});return;}
         if(!Planner.ready(this)){
-            step("Connect an account","Space Dive uses your ChatGPT account or your Claude API key to plan each task. You only need to do this once.","Continue",()->open(new Intent(this,ScreenSettings.class)));return;
+            step(2,"Connect your account","Space Dive uses your own ChatGPT account or Claude API key to plan each task. You only do this once.","Continue",()->open(new Intent(this,ScreenSettings.class)));return;
         }
         if(!Ear.allowed(this)){
-            step("Allow the microphone","Space Dive listens from when you tap Start until you stop it, lock your phone, or make no request for 30 minutes. You can mute it at any time. Speech becomes text on your phone. That text, which can include people nearby, and the words on your screen during a task are sent to "+Planner.company(this)+".",
+            step(3,"Allow the microphone","Space Dive listens from when you start it until you stop it, lock your phone, or make no request for 30 minutes. You can mute it at any time.\n\nSpeech becomes text on your phone. That text, which can include people nearby, and the words on your screen during a task are sent to "+Planner.company(this)+".",
                 "Continue",()->requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},1));return;
         }
-        if(!wanted){step("Ready","Tap Start and speak.","Start",()->{wanted=true;advance();});return;}
+        if(!wanted){step(0,"Space Dive is ready","Tap Start and speak.","Start",()->{wanted=true;advance();});return;}
         done=true;
+        HaloOverlay.fromPower=getIntent().getBooleanExtra(POWER,false);
         ChatLinkService.instance().skydive();
         finish();
     }
@@ -125,7 +122,7 @@ public final class SkydiveActivity extends Activity {
         super.onRequestPermissionsResult(code,names,results);
         if(Ear.allowed(this)){wanted=true;advance();return;}
         if(!shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO))
-            step("Microphone is off","Turn it on in Permissions, then Microphone.","Open app settings",
+            step(3,"Microphone is off","Turn it on in Permissions, then Microphone.","Open app settings",
                 ()->open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName()))));
     }
     @Override protected void onCreate(Bundle saved){
@@ -139,6 +136,6 @@ public final class SkydiveActivity extends Activity {
     }
     private static boolean asked(Intent i){return i!=null&&START.equals(i.getAction())&&(i.getFlags()&Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)==0;}
     @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);if(asked(i)){wanted=true;done=false;}}
-    @Override protected void onResume(){super.onResume();resumed=true;advance();}
+    @Override protected void onResume(){super.onResume();GuideActivity.leave();resumed=true;advance();}
     @Override protected void onPause(){resumed=false;super.onPause();}
 }

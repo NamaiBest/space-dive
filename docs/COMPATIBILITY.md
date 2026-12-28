@@ -1,6 +1,6 @@
 # Phones and Android versions
 
-**In short:** Space Dive has run on one real phone, a Galaxy S23 with Android 17. Tasks ran there on versions 0.8 to 0.12 with test speech, not a real voice. Version 0.14.0 has not been tried on a phone yet. Everything else below comes from drawing the app at other screen sizes, reading the code against Android's own API list, and simulation. Those find many problems, but they do not prove that a phone works.
+**In short:** Space Dive has run on one real phone, a Galaxy S23 with Android 17. Tasks ran there on versions 0.8 to 0.12 with test speech, not a real voice. Recorded speech was fed to the listening code of version 0.16.0 there, which 0.19.0 keeps, but no whole task has run on either yet. Everything else below comes from drawing the app at other screen sizes, reading the code against Android's own API list, and simulation. Those find many problems, but they do not prove that a phone works.
 
 Have a phone that is not here? Please send a [phone report](https://github.com/NamaiBest/space-dive/issues/new?template=phone-report.yml).
 
@@ -13,7 +13,7 @@ Have a phone that is not here? Please send a [phone report](https://github.com/N
 | 12L, 13 | Code checked | On 13 and later, a downloaded app needs [Allow restricted settings](SETUP.md#2-turn-on-accessibility-access) |
 | 14 | Code checked | Some apps can hide parts of their screens from accessibility services |
 | 15, 16 | Code checked | |
-| 17 | Earlier versions ran on a Galaxy S23 | Advanced Protection turns off accessibility access for apps like this one |
+| 17 | Runs on a Galaxy S23 | Advanced Protection turns off accessibility access for apps like this one |
 
 "Code checked" means that `tools/check_api_levels.py` found no unprotected call to anything newer. Nobody has run it on that version yet.
 
@@ -23,7 +23,7 @@ Google has started to require that app developers register with it, also for app
 
 | Maker | Status | Watch for |
 |---|---|---|
-| Samsung | Earlier versions ran on a Galaxy S23. Other models untested | Accessibility is under **Installed apps** |
+| Samsung | Runs on a Galaxy S23. Other models untested | Accessibility is under **Installed apps** |
 | Google Pixel | Untested | |
 | Motorola, Nothing, Sony | Untested | |
 | Xiaomi, Redmi, POCO | Untested. Permission screen simulated | Allow **Autostart** and unrestricted battery use. Opening apps from the background may be blocked |
@@ -37,7 +37,7 @@ Google has started to require that app developers register with it, also for app
 
 Every page and pill state was drawn by the app's own view code at these sizes, off screen, on Android 17. This covered portrait and landscape, three text sizes, two display sizes, and the camera in the centre, in the corner and absent.
 
-Result for version 0.14.0, from 28,584 drawings:
+Result from 28,584 drawings of version 0.14.0, and 6,480 of the redesigned pages in version 0.15.0 and 1,296 of the home page in version 0.17.0. The size and place of the pill did not change:
 
 | Checked | Result |
 |---|---|
@@ -62,8 +62,9 @@ Not covered: other makers' fonts and Android skins, real touch, the cover screen
 ## What to try on a new phone
 
 1. Turn on accessibility access. Check that it is still on after a restart and after a day.
-2. Look at the pill and the glow. Do they fit the camera and the corners?
-3. "Turn on the torch".
-4. "Set an alarm for 7 tomorrow morning".
-5. "Open Clock and Calculator side by side".
-6. Ask for something that needs location in an app that does not have it yet. Space Dive should leave Android's question to you.
+2. Follow the floating setup guide. Do its steps match your phone?
+3. Look at the pill and the glow. Do they fit the camera and the corners?
+4. "Turn on the torch".
+5. "Set an alarm for 7 tomorrow morning".
+6. "Open Clock and Calculator side by side".
+7. Ask for something that needs location in an app that does not have it yet. Space Dive should leave Android's question to you.

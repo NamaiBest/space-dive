@@ -41,14 +41,14 @@ final class Claude {
         h.setRequestProperty("x-api-key",key);h.setRequestProperty("anthropic-version",VERSION);return h;
     }
     /** Model IDs this key can use, newest first. */
-    static List<String> models(Context c)throws Exception{return list(key(c));}
-    private static List<String> list(String key)throws Exception{
+    static List<Models.Item> models(Context c)throws Exception{return Models.claude(list(key(c)));}
+    private static List<Models.Item> list(String key)throws Exception{
         HttpsURLConnection h=connect("models?limit=100",key);
         try{
             int code=h.getResponseCode();
             if(code!=200)throw failure(code,HaloPlanner.read(h.getErrorStream(),20000));
-            JSONArray all=new JSONObject(HaloPlanner.read(h.getInputStream(),3000000)).getJSONArray("data");List<String> models=new ArrayList<>();
-            for(int i=0;i<all.length();i++){String id=all.getJSONObject(i).optString("id");if(id.matches("[A-Za-z0-9._-]{1,100}"))models.add(id);}
+            JSONArray all=new JSONObject(HaloPlanner.read(h.getInputStream(),3000000)).getJSONArray("data");List<Models.Item> models=new ArrayList<>();
+            for(int i=0;i<all.length();i++){String id=all.getJSONObject(i).optString("id");if(Models.valid(id))models.add(new Models.Item(id,all.getJSONObject(i).optString("display_name"),Models.note(id)));}
             if(models.isEmpty())throw new IOException();return models;
         }finally{h.disconnect();}
     }

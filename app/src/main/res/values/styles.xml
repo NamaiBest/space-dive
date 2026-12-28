@@ -1,8 +1,8 @@
 <resources>
   <style name="HaloTheme" parent="@android:style/Theme.Material.NoActionBar">
-    <item name="android:windowBackground">#0B1022</item>
+    <item name="android:windowBackground">#05070B</item>
     <item name="android:fontFamily">sans-serif</item>
-    <item name="android:colorAccent">#A8DAFF</item>
+    <item name="android:colorAccent">#7FE3A1</item>
     <item name="android:windowLightStatusBar">false</item>
     <item name="android:windowLightNavigationBar">false</item>
     <item name="android:statusBarColor">@android:color/transparent</item>

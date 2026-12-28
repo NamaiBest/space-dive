@@ -1,0 +1,7 @@
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:sessionService="in.namai.halolink.AssistSession"
+    android:recognitionService="in.namai.halolink.AssistSpeech"
+    android:settingsActivity="in.namai.halolink.MainActivity"
+    android:supportsAssist="true"
+    android:supportsLaunchVoiceAssistFromKeyguard="false"
+    android:supportsLocalInteraction="false"/>
