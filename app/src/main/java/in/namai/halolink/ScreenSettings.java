@@ -11,10 +11,11 @@ import java.util.List;
 
 public final class ScreenSettings extends Page {
     private Button chatgpt,claude,login,get,model;
-    private EditText secret;
-    private TextView info,note,sent,state;
-    private LinearLayout models;
-    private boolean busy;
+    private EditText secret,voiceKey;
+    private TextView info,note,sent,state,sound,voiceNote,voiceInfo;
+    private LinearLayout models,voice;
+    private Button voiceUse,voiceGet;
+    private boolean busy,entering;
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("screen",MODE_PRIVATE);}
     private Button half(LinearLayout track,String name,boolean toClaude){
         Button b=Glass.button(this,name,v->choose(toClaude));b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));b.setPadding(dp(8),dp(10),dp(8),dp(10));
@@ -42,11 +43,20 @@ public final class ScreenSettings extends Page {
             catch(RuntimeException e){say("Open platform.claude.com in your browser.");}});Glass.add(card,get,6);
         models=group("Model");
         model=Glass.row(models,"",new Icon(this,"model"),new Icon(this,"more").tint(Glass.FAINT),v->loadModels());
+        voice=group("Voice");voice.setPadding(dp(18),dp(18),dp(18),dp(18));
+        voiceNote=Glass.text(this,"",14.5f,Glass.SOFT,false);Glass.add(voice,voiceNote,0);
+        voiceKey=Glass.field(this,"OpenAI API key",android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        voiceKey.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE|android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);Glass.add(voice,voiceKey,16);
+        voiceInfo=Glass.text(this,"",14.5f,Glass.TEXT,false);voiceInfo.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);Glass.add(voice,voiceInfo,12);
+        voiceUse=Glass.button(this,"",v->voice());Glass.add(voice,voiceUse,16);
+        voiceGet=Glass.plain(this,"Get an OpenAI API key",v->{
+            try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://platform.openai.com/api-keys")));}
+            catch(RuntimeException e){tell("Open platform.openai.com in your browser.");}});Glass.add(voice,voiceGet,6);
         LinearLayout list=group("Your privacy");
         String[] icons={"mic","phone","send","hidden","lessons","shield","bank"};int n=0;
         for(String line:new String[]{
             "Listening. Starts when you tap Start or hold the power button, if you set that up. Ends when you tap stop, lock your phone, or make no request for 30 minutes. It pauses while media plays or during a call. The microphone button in the pill mutes it.",
-            "On your phone. Speech is turned into text here. Audio is never recorded or sent.",
+            "Sound.",
             "Sent.",
             "Never sent. Passwords, screenshots, notifications, your home screen and your list of apps. Codes and long numbers are masked when recognised.",
             "Improvement file. Notes about mistakes stay on this phone, without what was said, typed or shown. Lessons that match a task are sent with it. Nobody else gets the file unless you share it.",
@@ -57,7 +67,7 @@ public final class ScreenSettings extends Page {
             ImageView icon=new ImageView(this);icon.setImageDrawable(new Icon(this,icons[n++]));item.addView(icon,new LinearLayout.LayoutParams(dp(23),dp(23)));
             TextView t=Glass.text(this,"",14.5f,Glass.SOFT,false);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMarginStart(dp(14));p.topMargin=dp(2);item.addView(t,p);
             Glass.add(list,item,0);
-            if(line.equals("Sent."))sent=t;else privacy(t,line);
+            if(line.equals("Sent."))sent=t;else if(line.equals("Sound."))sound=t;else privacy(t,line);
         }
         String version="";try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(android.content.pm.PackageManager.NameNotFoundException ignored){}
         label("Space Dive "+version,13,Glass.FAINT,24).setGravity(android.view.Gravity.CENTER);
@@ -68,12 +78,30 @@ public final class ScreenSettings extends Page {
         android.text.SpannableString x=new android.text.SpannableString(head+"\n"+rest);
         x.setSpan(new android.text.style.ForegroundColorSpan(Glass.TEXT),0,end,0);x.setSpan(new android.text.style.TypefaceSpan("sans-serif-medium"),0,end,0);t.setText(x);
     }
+    private void tell(String words){voiceInfo.setText(words);voiceInfo.setVisibility(words.isEmpty()?View.GONE:View.VISIBLE);}
+    /** The first tap shows where the key goes. The next one checks and keeps it. */
+    private void voice(){
+        if(busy)return;
+        if(Voice.saved(this)){halt();Voice.disconnect(this);tell("Removed. Your phone turns speech into text again.");render();return;}
+        if(!entering){entering=true;tell("");render();voiceKey.requestFocus();return;}
+        String key=voiceKey.getText().toString().trim();
+        if(key.isEmpty()){tell("Paste your API key first.");return;}
+        busy=true;tell("Checking your key…");Context app=getApplicationContext();
+        new Thread(()->{
+            String said;
+            try{Voice.connect(app,key);said="OpenAI’s voice model is on.";}
+            catch(HaloPlanner.Trouble e){said=e.getMessage();}
+            catch(Exception e){said="Couldn’t check the key. Check your connection and try again.";}
+            String result=said;
+            runOnUiThread(()->{busy=false;if(isDestroyed())return;if(Voice.saved(this)){halt();entering=false;voiceKey.setText("");}tell(result);render();});
+        },"Halo-voice-key").start();
+    }
     private void say(String words){info.setText(words);info.setVisibility(words.isEmpty()?View.GONE:View.VISIBLE);}
     /** A task already running stops, so nothing goes to an account the person just switched away from. */
     private void halt(){if(ChatLinkService.available())ChatLinkService.instance().screen.cancel();}
     private void choose(boolean toClaude){
         if(busy||toClaude==Planner.claude(this))return;
-        halt();secret.setText("");say("");Planner.choose(this,toClaude);render();
+        halt();secret.setText("");voiceKey.setText("");entering=false;say("");tell("");Planner.choose(this,toClaude);render();
     }
     private void login(){
         if(busy)return;
@@ -150,12 +178,21 @@ public final class ScreenSettings extends Page {
             :"Space Dive uses your ChatGPT plan. Your sign-in is encrypted and stays on this phone.");
         secret.setVisibility(c&&!ready?View.VISIBLE:View.GONE);get.setVisibility(c&&!ready?View.VISIBLE:View.GONE);
         // Keep a key that is being entered out of screenshots and the recent apps list.
-        if(c&&!ready)getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        if(c&&!ready||!c&&entering)getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
         login.setText(ready?c?"Remove Claude API key":"Disconnect ChatGPT":c?"Connect Claude":"Connect ChatGPT");dress(ready);
         String id=prefs(this).getString(Planner.model(this),"");
         model.setText(Glass.two(id.isEmpty()?c?Models.pretty(Claude.STANDARD):"Automatic":Models.pretty(id),id.isEmpty()||id.equals(Claude.STANDARD)?"Recommended":"Tap to change",Glass.SOFT));
         models.setVisibility(ready?View.VISIBLE:View.GONE);body.getChildAt(body.indexOfChild(models)-1).setVisibility(models.getVisibility());
         info.setVisibility(info.length()==0?View.GONE:View.VISIBLE);
+        boolean kept=Voice.saved(this),better=Voice.on(this);
+        voice.setVisibility(c?View.GONE:View.VISIBLE);body.getChildAt(body.indexOfChild(voice)-1).setVisibility(voice.getVisibility());
+        voiceNote.setText(better?"OpenAI’s voice model writes down your requests. Your phone still listens first, and only the sound of a request is sent."
+            :"Your phone turns speech into text by itself. OpenAI’s voice model is usually better with names. A ChatGPT plan doesn’t include it for other apps, so it needs an OpenAI API key, which OpenAI charges about half a US cent a minute.");
+        voiceKey.setVisibility(entering&&!kept?View.VISIBLE:View.GONE);voiceGet.setVisibility(voiceKey.getVisibility());
+        voiceUse.setText(kept?"Stop using it":entering?"Check and use key":"Use OpenAI’s voice model");
+        voiceInfo.setVisibility(voiceInfo.length()==0?View.GONE:View.VISIBLE);
+        privacy(sound,better?"Sound of your requests. Sent to OpenAI, which turns it into text. It can include people nearby. Your phone keeps up to 30 seconds in memory and never saves it."
+            :"On your phone. Speech is turned into text here. Audio is never saved or sent.");
         privacy(sent,"Sent to "+Planner.company(this)+". What was said, which can include people nearby, and the words on your screen while a task runs, including form fields.");
     }
     /** Connecting is the thing to do. Disconnecting is not. */

@@ -13,9 +13,10 @@ import java.io.OutputStream;
 import java.util.ArrayDeque;
 
 /**
- * One unbroken recording, from open to close, that is only ever passed on to the phone's speech recognizer.
+ * One unbroken recording, from open to close, that is passed on to the phone's speech recognizer.
  * The recognizer may end and begin again as often as it likes: the microphone does not, so nothing said in
- * between is lost and no start or stop sound is played. Nothing is written to storage or sent anywhere.
+ * between is lost and no start or stop sound is played. Nothing is written to storage. If the person uses OpenAI's
+ * voice model, the last half minute also waits in memory, so that the sound of a request can be sent for its words.
  */
 final class Mic {
     static final int RATE = 16000;
@@ -37,8 +38,12 @@ final class Mic {
     private boolean open = true;
     private Line line;
 
-    Mic(Context c, Owner owner) {
+    /** The sound of the current request, only if the person uses OpenAI's voice model. */
+    final Clip clip;
+
+    Mic(Context c, boolean keep, Owner owner) {
         this.owner = owner;
+        clip = keep ? new Clip() : null;
         new Thread(() -> record(c), "Halo-microphone").start();
     }
 
@@ -70,6 +75,7 @@ final class Mic {
                 synchronized (waiting) {
                     if (!open) break;
                     waiting.add(frame);
+                    if (clip != null) clip.add(frame);
                     if (waiting.size() > MOST) waiting.poll();
                     waiting.notifyAll();
                 }

@@ -1,6 +1,6 @@
 # Phones and Android versions
 
-**In short:** Space Dive has run on one real phone, a Galaxy S23 with Android 17. Tasks ran there on versions 0.8 to 0.12 with test speech, not a real voice. Recorded speech was fed to the listening code of version 0.16.0 there, which 0.19.0 keeps, but no whole task has run on either yet. Everything else below comes from drawing the app at other screen sizes, reading the code against Android's own API list, and simulation. Those find many problems, but they do not prove that a phone works.
+**In short:** Space Dive has run on one real phone, a Galaxy S23 with Android 17. Tasks ran there on versions 0.8 to 0.12 with test speech, not a real voice. Recorded speech was fed to the listening code of version 0.16.0 there, which 1.0.0 keeps, but no whole task has run on either yet. Everything else below comes from drawing the app at other screen sizes, reading the code against Android's own API list, and simulation. Those find many problems, but they do not prove that a phone works.
 
 Have a phone that is not here? Please send a [phone report](https://github.com/NamaiBest/space-dive/issues/new?template=phone-report.yml).
 

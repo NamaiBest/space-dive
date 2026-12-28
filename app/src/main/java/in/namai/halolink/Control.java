@@ -7,6 +7,16 @@ import java.util.regex.Pattern;
 
 /** Things the phone itself can do, such as its flashlight or volume, written as short fixed commands. Text rules only. */
 final class Control {
+    /** Is this value one the gesture knows? */
+    static boolean way(String verb,String value){
+        switch(verb){
+            case "swipe":return value.matches("left|right|up|down");
+            case "zoom":return value.matches("in|out");
+            case "drag":return value.matches("\\d{1,3}");
+            case "slide":return value.matches("\\d{1,3}")&&Integer.parseInt(value)<=100;
+            default:return true;
+        }
+    }
     private Control(){}
     static final String PAGES="wifi|bluetooth|mobile network|airplane mode|display|sound|battery|location|storage|apps|notifications|date and time|language|keyboard|nfc|about phone|do not disturb|all";
     private static final String APP="[\\p{L}\\p{M}\\p{N}](?:[\\p{L}\\p{M}\\p{N}.&:!'’+-]| (?!\\+ )){0,40}";

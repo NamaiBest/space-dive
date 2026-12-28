@@ -21,6 +21,10 @@ So Space Dive treats the planner as untrusted. It can only propose steps. Code o
 | A tap before consequences | Buttons that send, pay, post, book, delete, call, share, install or grant access wait for a tap on Space Dive's own bar. So do buttons with no readable name, prices, labels in non-Latin scripts, and "OK" on a page about any of these | `Guard`, `ScreenEngine.needsYou` |
 | Some presses always ask | **Dangerously bypass all permissions** turns the rule above off. Buttons that spend money, close an account or wipe the phone, and switches that protect it, still wait. An unclear or unreadable button waits if its page is about money or closing an account. Space Dive cannot change this setting itself | `Guard.always`, `Approval` |
 | Your details stay on the phone | The planner sees placeholders such as `{email}`. The phone fills in the value, and swaps a saved email, phone number, birthday or address back to its placeholder in screen text before it is sent. A name, or a detail written another way on the screen, is not swapped | `Form`, `Details` |
+| Sound stays on the phone unless you choose otherwise | Only with your own OpenAI key, and only for a sentence that may be a request | `ScreenEngine.complete`, `Voice` |
+| Gestures follow the same rules | A touch lands on whatever is there, so everything under the finger is judged, and the place where something is dropped. Swiping a row aside, dragging and double tapping need a tap unless you asked for that movement. On a page with a price, a swipe over no control in particular always asks | `ScreenEngine.touched`, `ScreenEngine.weighs` |
+| Touches stay in the app | A gesture is made only where the app's own window is on top along the whole way, away from the screen edges, and a drag is checked again before it moves. Never on Space Dive's own bar | `Gesture.clear` |
+| Checks for a person are yours | Captchas, "I'm not a robot" and puzzle sliders are handed to you, as far as their words show what they are | `Guard.person` |
 | Your voice cannot approve | Only a tap counts, and not in the first 0.6 seconds | `ScreenEngine` |
 | A yes covers only what you saw | If the chat, the text or the chosen row changes, the approval is void | `ScreenFrame.around` |
 | Text stays out of web pages | Typing words you did not say into a browser needs a tap, because a page can read a field as it is filled | `ScreenEngine.needsYou` |
@@ -34,7 +38,7 @@ So Space Dive treats the planner as untrusted. It can only propose steps. Code o
 
 `test.sh` runs the real engine with a hostile planner and fails if one of these rules is removed.
 
-**Accounts.** ChatGPT sign-in uses OAuth with PKCE and a listener on the phone itself. The sign-in and the Claude key are encrypted with Android Keystore and excluded from backups and phone transfers. Connections go only to OpenAI and Anthropic, over HTTPS.
+**Accounts.** ChatGPT sign-in uses OAuth with PKCE and a listener on the phone itself. The sign-in, the Claude key and the optional OpenAI key are encrypted with Android Keystore and excluded from backups and phone transfers. Connections go only to OpenAI and Anthropic, over HTTPS.
 
 ## What can still go wrong
 

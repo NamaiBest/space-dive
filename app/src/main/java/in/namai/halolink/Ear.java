@@ -18,18 +18,21 @@ import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Listens from start() until stop(), only after the person starts Space Dive. The microphone stays open the whole
  * time, and its sound goes to the phone's own on-device recognizer, which can carry on across pauses. If that
  * recognizer ends anyway, a new one takes over the same recording. On Android 12, or if this phone keeps the
  * recording from Space Dive, the recognizer opens the microphone itself and starts again after every pause.
- * Audio is not sent anywhere. Main thread only.
+ * This class sends nothing. Main thread only.
  */
 final class Ear {
     interface Heard {
         /** Everything said since the last pause. ended: that pause has come, and the next words start again from nothing. */
         void words(String text,boolean ended);
+        /** Other ways the recognizer understood the sentence that ends next, the likeliest first. */
+        default void guesses(List<String> others){}
         /** Listening has stopped, and why. */
         void trouble(String problem);
         /** How loud it is right now, from 0 to 1. Only for the light. */
@@ -52,6 +55,10 @@ final class Ear {
     static boolean allowed(Context c){return c.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED;}
     static boolean available(Context c){return Build.VERSION.SDK_INT>=31&&SpeechRecognizer.isOnDeviceRecognitionAvailable(c);}
     boolean open(){return heard!=null;}
+    /** A new request begins with the word just heard. */
+    void begin(){if(mic!=null&&mic.clip!=null)mic.clip.begin();}
+    /** Its sound, or null if none is kept. */
+    byte[] clip(){return mic==null||mic.clip==null?null:mic.clip.take();}
     void stop(){run++;heard=null;last="";release();shut();}
     private void release(){
         SpeechRecognizer r=recognizer;recognizer=null;
@@ -67,7 +74,7 @@ final class Ear {
     }
     private void record(Context c){
         int mine=run;
-        mic=new Mic(c,new Mic.Owner(){
+        mic=new Mic(c,Voice.on(c),new Mic.Owner(){
             @Override public void loud(float level){if(mine==run&&heard!=null)heard.loud(level);}
             @Override public void lost(){if(mine==run&&heard!=null&&mic!=null)direct(c);}
         });
@@ -110,13 +117,17 @@ final class Ear {
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE,language)
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true)
-            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1)
+            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,5)
             .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS,2500L)
             .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS,2500L);
     }
     private final class Session implements RecognitionListener {
         private final Context c;private final SpeechRecognizer r;
         Session(Context c,SpeechRecognizer r){this.c=c;this.r=r;}
+        private void guesses(Bundle b){
+            ArrayList<String> all=b==null?null:b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+            heard.guesses(all==null||all.size()<2?new ArrayList<>():Speech.others(all));
+        }
         private boolean mine(){return recognizer==r&&heard!=null;}
         /** Hand over what was heard, then carry on unless that ended the listening. */
         private void ended(String s,long delay){
@@ -130,10 +141,11 @@ final class Ear {
             if(!mine())return;
             String s=text(b);if(s.isEmpty())s=last;
             last="";failures=0;
+            guesses(b);
             if(!s.isEmpty())heard.words(s,true);
         }
         @Override public void onEndOfSegmentedSession(){if(mine())ended(last,0);}
-        @Override public void onResults(Bundle b){if(mine()){String s=text(b);ended(s.isEmpty()?last:s,0);}}
+        @Override public void onResults(Bundle b){if(mine()){guesses(b);String s=text(b);ended(s.isEmpty()?last:s,0);}}
         @Override public void onError(int code){
             if(!mine())return;
             lastError=code;

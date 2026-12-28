@@ -70,6 +70,16 @@ final class Speech {
     }
     /** The same without the "and then" at its end. */
     static String bare(String head){return head.replaceAll("(?iu)(?:[,.;]| (?:and|then|after that))+$","").trim();}
+    /** The guesses after the first that differ in more than capitals, spaces and punctuation. Four at most. */
+    static java.util.List<String> others(java.util.List<String> all){
+        java.util.List<String> out=new java.util.ArrayList<>();java.util.Set<String> seen=new java.util.HashSet<>();
+        for(String s:all){
+            if(s==null||s.trim().isEmpty())continue;
+            boolean first=seen.isEmpty();
+            if(seen.add(s.toLowerCase(java.util.Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+",""))&&!first&&out.size()<4)out.add(s.trim());
+        }
+        return out;
+    }
     /** Words said so far, without an "and" that nothing followed. */
     static String whole(String s){return s.replaceAll("(?iu)(?:(?:^|[ ,]+)(?:and|then|after that))+[.,]?$","").trim();}
     private static boolean alone(String s){

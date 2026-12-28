@@ -404,6 +404,21 @@ public class Replay {
   for(String s:new String[]{"USB debugging","Install unknown apps","Accessibility"}){w=page("com.android.settings","*"+s);w.children.get(0).check=true;asks("go on",w,"tap "+s);}
   asks("go on",page("com.android.settings","Turn on device admin?","*OK"),"tap OK");
   goes("go on",page("com.google.android.gms","Choose what to share","*Allow"),"tap Allow","TAP Allow");asks("go on",page("com.google.android.gms","Pay ₹4,999","*Continue"),"tap Continue");
+  // The recognizer's other guesses. One that names an installed app is what was said. The rest go to the planner.
+  fresh("wait","done ok");PhoneCatalog.apps.add(new PhoneCatalog("Swiggy",Phone.window("swiggy")));Phone.link.skydive();Ear.unsure("order pizza from svigdi","order pizza from svigi","order pizza from swiggy");Handler.advance(9000);
+  check(HaloPlanner.goal.startsWith("order pizza from swiggy")&&HaloPlanner.goal.contains("other guesses")&&HaloPlanner.goal.contains("svigi"),"The guess that names an app: "+HaloPlanner.goal);
+  fresh("wait","done ok");Phone.link.skydive();Ear.part("message arrow that I am late");Handler.advance(1100);Ear.unsure("message arrow that I am late","message Aarav that I am late");Handler.advance(9000);
+  check(HaloPlanner.goal.startsWith("message arrow")&&HaloPlanner.goal.contains("message Aarav")&&HaloPlanner.calls>0,"Guesses that come after work began: "+HaloPlanner.goal);
+  HaloPlanner.plan.add("done ok");Ear.say("archive the last mail");Handler.advance(9000);check(!HaloPlanner.goal.contains("Aarav"),"Guesses do not carry over: "+HaloPlanner.goal);
+  // OpenAI's voice model: better words for requests, nothing for the rest.
+  Voice.on=true;Voice.sent=0;Voice.right.put("order from svigdi","order from Swiggy");Voice.right.put("send it to arrow","send it to Aarav");
+  fresh("wait","done ok");dive("order from svigdi");check(HaloPlanner.calls==0&&Voice.sent==1,"Waits for the better words");Handler.advance(9000);check(HaloPlanner.goal.equals("order from Swiggy"),"Better words reach the planner: "+HaloPlanner.goal);
+  int sent=Voice.sent;Ear.say("family");Handler.advance(1500);check(Voice.sent==sent,"A stray word's sound stays here");Ear.say("turn on the flashlight");Handler.advance(3000);check(Voice.sent==sent,"So does a command the phone does alone");
+  Ear.say("that's all");check(Voice.sent==sent&&Ear.open==null,"Stopping is immediate");
+  fresh("wait","wait","wait","done ok");dive("order from svigdi");Handler.advance(1300);Ear.say("send it to arrow");Handler.advance(2500);check(HaloPlanner.goal.contains("(heard while working) send it to Aarav")&&!HaloPlanner.goal.contains("arrow"),"A correction is corrected: "+HaloPlanner.goal);Handler.advance(60000);
+  fresh("done ok");dive("order from svigdi");HaloOverlay.stop.run();Handler.advance(5000);check(HaloPlanner.calls==0&&!HaloOverlay.up,"Stopped before the words came");
+  fresh("wait","wait","wait","done ok");Phone.link.skydive();Ear.say("order from svigdi");Ear.say("add two of those please");Handler.advance(9000);check(HaloPlanner.goal.contains("Swiggy")&&HaloPlanner.goal.contains("add two of those"),"Two in a row both count: "+HaloPlanner.goal);Handler.advance(60000);
+  Voice.on=false;fresh("done ok");dive("order from svigdi");Handler.advance(3000);check(HaloPlanner.goal.equals("order from svigdi")&&Voice.sent==sent+5,"Off: the phone's own words, "+(Voice.sent-sent));
   // Details go in by placeholder, and come out of the screen text again.
   Details.all.put("name","Asha Rao");Details.all.put("email","asha@example.com");
   w=page("web","_Email","_First name");fresh("type Email={email} ; type First name={first_name}","wait","done ok");Phone.front=w;dive("sign me up");Handler.advance(9000);
@@ -413,5 +428,42 @@ public class Replay {
   Approval.on=true;w=page("web","_Email");asks("sign me up",w,"type Email={email}");check(HaloOverlay.line.contains("asha@example.com"),"Shows what it would type");Details.all.clear();
   asks("install the app",page("com.android.vending","Space Game","*Install"),"tap Install");
  }
- public static void main(String[] a){start();form();enter();people();handsfree();aside();prompts();limits();moving();stop();local();flow();mute();apps();controls();split();learning();hostile();trusted();marks();System.out.println(count+" whole-task checks passed");}
+ /** Long press, double tap, swipes, drags, zoom and sliders. A touch counts only once Android says it was completed. */
+ static void gestures(){
+  Gesture.works=Gesture.room=true;Gesture.silent=false;Gesture.effect=null;Approval.on=true;
+  AccessibilityNodeInfo w=page("mail","Lunch at one?","*Asha");AccessibilityNodeInfo row=w.children.get(0);row.hold=true;
+  goes("select that message",w,"hold Lunch at one?","HOLD Lunch at one?");check(HaloPlanner.history.contains("Held “Lunch at one?”"),"Says that it held");
+  w=page("mail","*Asha");w.children.get(0).hold=true;goes("open the menu for Asha",w,"hold Asha","HOLD Asha");
+  goes("open the menu for Asha",page("mail","*Asha"),"hold Asha","TOUCH hold 310,200");
+  asks("look at this",page("shop","*Pay now"),"hold Pay now");check(HaloOverlay.line.startsWith("Hold “Pay now”"),"Asks about holding");HaloOverlay.tap.run();Handler.advance(6000);did("TOUCH hold 310,200");
+  asks("look at this",page("shop","*Delete"),"double Delete");
+  // A double tap is often a like, and a row swiped aside is often gone.
+  asks("look at the photo",page("social","*Photo by Ravi"),"double Photo by Ravi");goes("like that photo",page("social","*Photo by Ravi"),"double Photo by Ravi","TOUCH double 310,200");
+  asks("clean up my inbox",page("mail","*Asha · Lunch"),"swipe Asha · Lunch=left");goes("swipe away the mail from Asha",page("mail","*Asha · Lunch"),"swipe Asha · Lunch=left","TOUCH swipe left 310,200");
+  goes("next video",page("video","*Channel"),"swipe =up","TOUCH swipe up 540,1170");asks("next video",page("video","*Channel"),"swipe =left");
+  w=page("photos","Album");AccessibilityNodeInfo pager=w.child();pager.scroll=pager.wide=true;pager.y=900;pager.half=300;AccessibilityNodeInfo card=pager.child();card.click=true;card.text="Beach";card.y=900;
+  goes("show the next picture",w,"swipe Beach=left","TOUCH swipe left 310,900");
+  goes("show more",w,"scroll scroll area middle left=right","RIGHT");
+  pager.wide=false;pager.cl="androidx.viewpager.widget.ViewPager";goes("show more",w,"scroll scroll area middle left=right","TOUCH scroll left 310,900");
+  pager.cl="ListView";fresh("scroll scroll area middle left=right","done ok");Phone.front=w;dive("show more");Handler.advance(9000);did();
+  asks("answer it",page("dialer","*Swipe up to answer"),"swipe Swipe up to answer=up");
+  w=page("list","*Milk","*Bread","*Bin");asks("tidy up",w,"drag Milk=Bread");goes("move milk below bread",w,"drag Milk=Bread","TOUCH drag 1 310,200 > 310,300");
+  w=page("list","*Milk","*Delete");asks("move milk",w,"drag Milk=Delete");check(HaloOverlay.line.contains("Drag “Milk” to “Delete”"),"Says where it would go: "+HaloOverlay.line);
+  fresh("drag Milk=Nowhere","done ok");Phone.front=w;dive("move milk");Handler.advance(9000);did();
+  goes("zoom in",page("maps","*Layers"),"zoom =in","TOUCH zoom in 540,1170");goes("zoom out",page("maps","*Layers"),"zoom Layers=out","TOUCH zoom out 310,200");
+  w=page("player","Brightness");AccessibilityNodeInfo bar=w.child();bar.text="Level";bar.y=400;bar.range=new AccessibilityNodeInfo.RangeInfo();goes("set it to 70",w,"slide Level=70","SET 70");check(shared().contains("slide Level = 0%"),"Shows where the slider is, once: "+shared());check(!shared().contains("read Level"),"Listed once");
+  // Without questions, paying still waits. So does a price page where only a picture says what is slid.
+  Approval.on=false;goes("clean up my inbox",page("mail","*Asha · Lunch"),"swipe Asha · Lunch=left","TOUCH swipe left 310,200");
+  asks("finish it",page("shop","*Slide to pay ₹499"),"swipe Slide to pay ₹499=right");asks("swipe to finish it",page("shop","Total to pay ₹499","*Help"),"swipe =right");asks("hold it",page("shop","*Pay now"),"hold Pay now");
+  for(String s:new String[]{"drag Handle=Slot","hold Handle","swipe Handle=right"}){fresh(s,"done ok");Phone.front=page("web","Slide the piece to complete the puzzle","*Handle","*Slot");dive("drag it there");Handler.advance(6000);phase("yours");did();}
+  fresh("tap I'm not a robot","done ok");Phone.front=page("web","*I'm not a robot");dive("sign me up");Handler.advance(6000);phase("yours");did();
+  Approval.on=true;
+  // Not completed, no room, and no answer at all are never successes.
+  Gesture.works=false;fresh("hold Asha","done ok");Phone.front=page("mail","*Asha");dive("hold it");Handler.advance(9000);check(HaloPlanner.history.contains("did not complete")&&!HaloPlanner.history.contains("Held"),"A broken gesture is not a success: "+HaloPlanner.history);
+  Gesture.works=true;Gesture.room=false;fresh("zoom =in","done ok");Phone.front=page("maps","*Layers");dive("zoom in");Handler.advance(9000);did();check(HaloPlanner.history.contains("no free room")&&!HaloPlanner.history.contains("Zoomed"),"No room: "+HaloPlanner.history);
+  Gesture.room=true;Gesture.silent=true;fresh("zoom =in","done ok");Phone.front=page("maps","*Layers");dive("zoom in");Handler.advance(12000);check(HaloPlanner.history.contains("did not complete")&&!HaloPlanner.history.contains("Zoomed"),"No answer: "+HaloPlanner.history);
+  Gesture.silent=false;fresh("drag Milk=Bread","done ok");Phone.front=page("list","*Milk","*Bread");dive("move milk down");for(int i=0;i<60&&Phone.done.isEmpty();i++)Handler.advance(100);
+  check(Gesture.still.getAsBoolean(),"Goes on while the task runs");HaloOverlay.stop.run();check(!Gesture.still.getAsBoolean(),"Stop reaches a drag that has begun");Handler.advance(3000);check(!HaloOverlay.up,"And nothing follows");
+ }
+ public static void main(String[] a){start();form();enter();people();handsfree();aside();prompts();limits();moving();stop();local();flow();mute();apps();controls();split();learning();hostile();trusted();gestures();marks();System.out.println(count+" whole-task checks passed");}
 }

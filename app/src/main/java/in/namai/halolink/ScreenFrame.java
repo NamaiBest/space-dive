@@ -9,7 +9,7 @@ import java.util.*;
 
 /** One reading of the app in front: numbered controls and visible text. No pixels and no password contents.
  * On a split screen it also holds the app beside it, and the numbers run on from one half to the other.
- * Kinds: tap, type and scroll can be used. secret is a field for the person. read and off are information. */
+ * Kinds: tap, type, scroll and slide can be used. whole is the app's part of the screen. secret is a field for the person. read and off are information. */
 final class ScreenFrame {
     static final int IME_ENTER=0x01020054,MAX_NODES=1800,MAX_ITEMS=170;
     static final class Item {
@@ -27,12 +27,14 @@ final class ScreenFrame {
     String name="";
     /** The app in the other half of a split screen, or null. hidden: that half is private or a system window, and was not read. */
     ScreenFrame other;
+    /** For a swipe or a zoom on no control in particular. */
+    final Item whole;
     boolean hidden;
     private final Rect screen=new Rect();
     private int count;
     private String near="";
     private Rect nearAt=new Rect();
-    ScreenFrame(AccessibilityNodeInfo n,String app){pkg=app;window=n.getWindowId();n.getBoundsInScreen(screen);visit(n,"",0);}
+    ScreenFrame(AccessibilityNodeInfo n,String app){pkg=app;window=n.getWindowId();n.getBoundsInScreen(screen);whole=new Item("whole","the screen",n);visit(n,"",0);}
     /** Do these windows share no part of the screen? Something lying over an app is not beside it. */
     static boolean apart(AccessibilityNodeInfo a,AccessibilityNodeInfo b){
         Rect r=rect(a),s=rect(b);
@@ -126,7 +128,13 @@ final class ScreenFrame {
             return;
         }
         if(seen){
-            boolean press=n.isClickable()||n.isCheckable();
+            AccessibilityNodeInfo.RangeInfo range=n.getRangeInfo();
+            boolean slides=range!=null&&n.isEnabled()&&range.getMax()>range.getMin()&&can(n,AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS);
+            if(slides){
+                String label=caption(n);if(label.isEmpty())label=beside(rect(n))?near:named(n);
+                add("slide",label.isEmpty()?"slider "+place(rect(n)):label,n).state=" = "+Math.round((range.getCurrent()-range.getMin())*100/(range.getMax()-range.getMin()))+"%";
+            }
+            boolean press=!slides&&(n.isClickable()||n.isCheckable());
             if(press){
                 String label=caption(n);Rect r=new Rect();n.getBoundsInScreen(r);
                 boolean big=(long)r.width()*r.height()>(long)screen.width()*screen.height()*2/5,unnamed=false;
@@ -142,7 +150,7 @@ final class ScreenFrame {
                     i.state=(knob!=null?knob.isChecked()?" (on)":" (off)":"")+(n.isSelected()?" (selected)":"");
                     row=label;
                 }
-            }else{
+            }else if(!slides){
                 String s=cut(own(n).replaceAll("\\s+"," "),260);
                 if(!s.isEmpty()){
                     if(!row.contains(cut(s,60)))add("read",s,n).state=n.isSelected()?" (selected)":"";
@@ -152,6 +160,13 @@ final class ScreenFrame {
             if(n.isScrollable())add("scroll","scroll area "+place(rect(n)),n);
         }
         for(int j=0;j<n.getChildCount();j++)visit(n.getChild(j),row,depth+1);
+    }
+    private static boolean can(AccessibilityNodeInfo n,AccessibilityNodeInfo.AccessibilityAction a){return n.getActionList().contains(a);}
+    /** Does the nearest thing that scrolls here turn sideways, like pages or a row of cards? Then a swipe across it only looks further. */
+    boolean sideways(Item i){
+        for(AccessibilityNodeInfo n=i.node;n!=null;n=n.getParent())if(n.isScrollable())
+            return can(n,AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_LEFT)||can(n,AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_RIGHT)||str(n.getClassName()).matches(".*(?:ViewPager|HorizontalScrollView).*");
+        return false;
     }
     private static Rect rect(AccessibilityNodeInfo n){Rect r=new Rect();n.getBoundsInScreen(r);return r;}
     int usable(){int k=other==null?0:other.usable();for(Item i:items)if(!i.kind.equals("read")&&!i.kind.equals("off"))k++;return k;}
@@ -178,6 +193,7 @@ final class ScreenFrame {
     /** The same control in this newer frame. Same-named controls are told apart by position. */
     Item match(Item old){
         if(!pkg.equals(old.pkg))return other==null?null:other.match(old);
+        if(old.kind.equals("whole"))return whole;
         Item only=null,exact=null;int n=0;
         for(Item i:items)if(old.same(i)){n++;only=i;if(i.bounds.equals(old.bounds)){if(exact!=null)return null;exact=i;}}
         if(exact!=null||n==1)return exact!=null?exact:only;
@@ -208,14 +224,52 @@ final class ScreenFrame {
         ScreenFrame a=upper(),b=lower();int n=a.items.size();
         return i<0?null:i<n?a.items.get(i):b!=null&&i-n<b.items.size()?b.items.get(i-n):null;
     }
+    /** Still there, still in this window, and not a password. */
+    private boolean live(Item i){
+        AccessibilityNodeInfo n=i.node;
+        return (i==whole||items.contains(i))&&n.refresh()&&n.isVisibleToUser()&&n.isEnabled()&&!n.isPassword()&&pkg.equals(str(n.getPackageName()))&&n.getWindowId()==window;
+    }
+    /** What a finger put down at this point would be on, in this half of the screen. */
+    List<Item> under(int x,int y){
+        List<Item> all=new ArrayList<>();
+        for(Item i:items)if(!i.kind.equals("scroll")&&i.bounds.contains(x,y))all.add(i);
+        return all;
+    }
+    /** Where a real touch may land for this item: its place right now, within its own app. Null if it is gone. */
+    Rect spot(Item i){
+        if(other!=null&&(i==other.whole||other.items.contains(i)))return other.spot(i);
+        if(!live(i))return null;
+        Rect r=rect(i.node);
+        return r.intersect(screen)?r:null;
+    }
     boolean apply(Item chosen,String verb,String value){
-        if(chosen!=null&&other!=null&&other.items.contains(chosen))return other.apply(chosen,verb,value);
-        if(chosen==null||!items.contains(chosen))return false;
+        if(chosen!=null&&other!=null&&(chosen==other.whole||other.items.contains(chosen)))return other.apply(chosen,verb,value);
+        if(chosen==null||!live(chosen))return false;
         AccessibilityNodeInfo n=chosen.node;
-        if(!n.refresh()||!n.isVisibleToUser()||!n.isEnabled()||n.isPassword()||!pkg.equals(str(n.getPackageName()))||n.getWindowId()!=window)return false;
         switch(verb){
+            case "hold":{
+                // The words of a chat message are inside the row that can be held.
+                long most=(long)screen.width()*screen.height()/2;
+                for(int k=0;n!=null&&k<8;k++,n=n.getParent()){
+                    Rect r=rect(n);if((long)r.width()*r.height()>most||!pkg.equals(str(n.getPackageName())))return false;
+                    if(n.isLongClickable())return n.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK);
+                    if(n.isClickable())return false;
+                }
+                return false;
+            }
+            case "slide":{
+                AccessibilityNodeInfo.RangeInfo range=n.getRangeInfo();
+                if(!chosen.kind.equals("slide")||range==null)return false;
+                Bundle b=new Bundle();b.putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE,range.getMin()+(range.getMax()-range.getMin())*Integer.parseInt(value)/100);
+                return n.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.getId(),b);
+            }
             case "tap":return chosen.kind.equals("tap")&&!n.isEditable()&&n.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-            case "scroll":return chosen.kind.equals("scroll")&&n.performAction("up".equals(value)
+            case "scroll":
+                if("left".equals(value)||"right".equals(value)){
+                    AccessibilityNodeInfo.AccessibilityAction a=value.equals("left")?AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_LEFT:AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_RIGHT;
+                    return chosen.kind.equals("scroll")&&can(n,a)&&n.performAction(a.getId());
+                }
+                return chosen.kind.equals("scroll")&&n.performAction("up".equals(value)
                 ?AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD:AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
             case "type":case "enter":
                 if(!chosen.kind.equals("type")||!n.isEditable()||secret(n,chosen.label))return false;

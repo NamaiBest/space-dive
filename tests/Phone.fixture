@@ -52,7 +52,7 @@ class PowerManager {static boolean on=true;boolean isInteractive(){return on;}}
 class Build {static class VERSION {static int SDK_INT=36;}}
 class Looper {static Looper getMainLooper(){return new Looper();}}
 class SystemClock {static long now=500;static long elapsedRealtime(){return now;}}
-class Bundle {String value;void putCharSequence(String k,CharSequence v){value=v.toString();}}
+class Bundle {String value;float number;void putFloat(String k,float v){number=v;}void putCharSequence(String k,CharSequence v){value=v.toString();}}
 class Handler {
  static final class Job {long at,order;Handler owner;Runnable run;}
  static final List<Job> q=Collections.synchronizedList(new ArrayList<>());static long serial;
@@ -82,10 +82,26 @@ class Rect {
  int centerY(){return (top+bottom)/2;} int centerX(){return (left+right)/2;}
  public boolean equals(Object o){Rect r=(Rect)o;return left==r.left&&top==r.top&&right==r.right&&bottom==r.bottom;}
  public int hashCode(){return left+top+right+bottom;}
+ boolean contains(int x,int y){return x>=left&&x<right&&y>=top&&y<bottom;}
+ boolean intersect(Rect r){if(left>=r.right||r.left>=right||top>=r.bottom||r.top>=bottom)return false;left=Math.max(left,r.left);right=Math.min(right,r.right);top=Math.max(top,r.top);bottom=Math.min(bottom,r.bottom);return true;}
+}
+// Real touches are Android's. Here one is only written down, and may fail, or never report back.
+class Gesture {
+ static boolean room=true,works=true,silent;static Runnable effect;static java.util.function.BooleanSupplier still;
+ static boolean make(AccessibilityService s,int window,String verb,String value,Rect on,Rect to,java.util.function.BooleanSupplier ok,java.util.function.Consumer<Boolean> then){
+  still=ok;if(!room)return false;if(Phone.front.id!=window&&(Phone.beside==null||Phone.beside.id!=window))throw new AssertionError("Touch in another window");
+  Phone.log("TOUCH "+verb+(value.isEmpty()?"":" "+value)+" "+on.centerX()+","+on.centerY()+(to==null?"":" > "+to.centerX()+","+to.centerY()));
+  if(!silent)new Handler(Looper.getMainLooper()).postDelayed(()->{if(works&&effect!=null)effect.run();then.accept(works);},700);
+  return true;
+ }
 }
 class AccessibilityNodeInfo {
- static final int ACTION_FOCUS=1,ACTION_CLICK=16,ACTION_SCROLL_FORWARD=4096,ACTION_SCROLL_BACKWARD=8192,ACTION_SET_TEXT=2097152;
- static final String ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE="t";
+ static final int ACTION_FOCUS=1,ACTION_CLICK=16,ACTION_LONG_CLICK=32,ACTION_SCROLL_FORWARD=4096,ACTION_SCROLL_BACKWARD=8192,ACTION_SET_TEXT=2097152;
+ static final String ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE="t",ACTION_ARGUMENT_PROGRESS_VALUE="p";
+ enum AccessibilityAction {ACTION_SCROLL_LEFT,ACTION_SCROLL_RIGHT,ACTION_SET_PROGRESS;int getId(){return 900+ordinal();}}
+ static class RangeInfo {float now,min,max=1;float getCurrent(){return now;}float getMin(){return min;}float getMax(){return max;}}
+ RangeInfo range;boolean hold,wide;RangeInfo getRangeInfo(){return range;}
+ List<AccessibilityAction> getActionList(){List<AccessibilityAction> l=new ArrayList<>();if(range!=null)l.add(AccessibilityAction.ACTION_SET_PROGRESS);if(wide){l.add(AccessibilityAction.ACTION_SCROLL_LEFT);l.add(AccessibilityAction.ACTION_SCROLL_RIGHT);}return l;}
  String pkg,cl="android.view.View",desc="",text="",hint="",res="",extra="";
  int id,left=60,right=560,y,half=30;
  boolean click,edit,pass,selected,scroll,check,checked,focused,dead,gone,stubborn,visible=true,enabled=true;Runnable tapped;
@@ -95,7 +111,7 @@ class AccessibilityNodeInfo {
  String getPackageName(){return pkg;} String getClassName(){return cl;} String getContentDescription(){return desc;}
  int getChildCount(){return children.size();} AccessibilityNodeInfo getChild(int i){return children.get(i);} AccessibilityNodeInfo getParent(){return parent;}
  boolean isEditable(){return edit;} boolean isPassword(){return pass;} boolean isClickable(){return click;} boolean isCheckable(){return check;} boolean isChecked(){return checked;}
- boolean isLongClickable(){return false;} boolean isVisibleToUser(){return visible;} boolean isEnabled(){return enabled;} boolean isSelected(){return selected;}
+ boolean isLongClickable(){return hold;} boolean isVisibleToUser(){return visible;} boolean isEnabled(){return enabled;} boolean isSelected(){return selected;}
  boolean isScrollable(){return scroll;} boolean isShowingHintText(){return edit&&text.isEmpty()&&!hint.isEmpty();} boolean refresh(){return !gone;} int getWindowId(){return id;}
  boolean isFocused(){return focused;} AccessibilityNodeInfo getLabeledBy(){return labelled;} String getSupplementalDescription(){return extra;}
  String getHintText(){return hint;} String getViewIdResourceName(){return res;}
@@ -109,6 +125,9 @@ class AccessibilityNodeInfo {
   if(a==ACTION_SET_TEXT){if(!edit)throw new AssertionError("Text outside an editor");if(stubborn&&!focused)return false;text=b.value;Phone.log("TYPE "+text);return true;}
   if(a==ScreenFrame.IME_ENTER){Phone.log("ENTER "+text);if(tapped!=null)tapped.run();return true;}
   if(a==ACTION_CLICK){if(!click&&!check)throw new AssertionError("Click on a passive node");Phone.log("TAP "+(desc.isEmpty()?text.isEmpty()?extra:text:desc));if(check)checked=!checked;if(tapped!=null)tapped.run();return true;}
+  if(a==ACTION_LONG_CLICK){if(!hold)throw new AssertionError("Hold on a node without one");Phone.log("HOLD "+(desc.isEmpty()?text:desc));if(tapped!=null)tapped.run();return true;}
+  if(a==902){range.now=b.number;Phone.log("SET "+Math.round(b.number*100));return true;}
+  if(a==900||a==901){if(!wide)throw new AssertionError("Not a sideways list");Phone.log(a==900?"LEFT":"RIGHT");return true;}
   if(a!=ACTION_SCROLL_FORWARD&&a!=ACTION_SCROLL_BACKWARD)throw new AssertionError("Action "+a);
   Phone.log(a==ACTION_SCROLL_FORWARD?"DOWN":"UP");if(tapped!=null)tapped.run();return true;
  }
@@ -122,15 +141,19 @@ class HaloOverlay {
  void mode(int m){mode=m;} void point(Rect r,String t){spot=r;tag=t;}
  void close(){spot=null;up=glowing=bright=false;tap=stop=mute=null;}
 }
+class Voice {static boolean on;static int sent;static String heard="",app="";static Map<String,String> right=new HashMap<>();static boolean on(Context c){return on;}
+ static void better(Context c,byte[] pcm,String a,String w,java.util.function.Consumer<String> then){sent++;heard=w;app=a;new Handler(Looper.getMainLooper()).postDelayed(()->then.accept(right.getOrDefault(w,w)),900);}}
 class Tone {static int played;static void play(Context c){played++;}}
 class Memory {static Recall all=new Recall();static void add(Context c,String a,String r){all.add(SystemClock.now,a,r);}static void wrong(Context c){all.wrong();}static String tell(Context c){return all.tell(SystemClock.now);}}
 class Ear {
- interface Heard {void words(String text,boolean ended);void trouble(String problem);default void loud(float level){}}
+ interface Heard {void words(String text,boolean ended);default void guesses(List<String> others){}void trouble(String problem);default void loud(float level){}}
  static Heard open;static int lastError,sessions;
  static boolean allowed(Context c){return true;} static boolean available(Context c){return true;}
+ static byte[] sound;static int begun;void begin(){begun++;}byte[] clip(){return Voice.on?new byte[]{1}:null;}
  boolean open(){return open!=null;} void stop(){open=null;} void start(Context c,Heard h){open=h;sessions++;}
  static void say(String s){Heard h=open;if(h==null)throw new AssertionError("Not listening");h.words(s.substring(0,Math.min(4,s.length())),false);if(open==h)h.words(s,true);}
  static void part(String s){if(open==null)throw new AssertionError("Not listening");open.words(s,false);}
+ static void unsure(String s,String... others){if(open==null)throw new AssertionError("Not listening");open.guesses(Arrays.asList(others));open.words(s,true);}
  static void end(String s){if(open==null)throw new AssertionError("Not listening");open.words(s,true);}
 }
 class PhoneExecutor {
@@ -185,7 +208,9 @@ class HaloPlanner {
    int spot=-1;if(verb.matches("ask|yours")&&rest.contains(" @ ")){String l=rest.split(" @ ")[1];rest=rest.split(" @ ")[0];for(String row:s.split("\n"))if(row.matches("\\d+ \\w+ \\Q"+l+"\\E( .*)?"))spot=Integer.parseInt(row.split(" ")[0]);}
    if(verb.matches("open|phone|done|stop|back|home|wait|ask|yours|ignore")){String[] l=rest.split(" \\|\\| ");Step x=new Step(verb,spot,l[0]);if(l.length>1){x.about=l[1].split(": ")[0];x.lesson=l[1].split(": ",2)[1];}out.add(x);continue;}
    if(rest.contains("=")){words=rest.substring(rest.indexOf('=')+1);rest=rest.substring(0,rest.indexOf('='));}
-   int id=999;for(String row:s.split("\n"))if(row.matches("\\d+ \\w+ \\Q"+rest+"\\E( .*)?")&&!row.contains(" read ")){id=Integer.parseInt(row.split(" ")[0]);break;}
+   boolean any=verb.matches("hold|double|swipe|drag|zoom");
+   int id=any&&rest.isEmpty()?-1:999;for(String row:s.split("\n"))if(row.matches("\\d+ \\w+ \\Q"+rest+"\\E( .*)?")&&(any||!row.contains(" read "))){id=Integer.parseInt(row.split(" ")[0]);break;}
+   if(verb.equals("drag")){String at=words;words="99";for(String row:s.split("\n"))if(row.matches("\\d+ \\w+ \\Q"+at+"\\E( .*)?"))words=row.split(" ")[0];}
    out.add(new Step(verb,id,words));
   }
   out.get(0).note=pad;return out;

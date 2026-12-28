@@ -1,6 +1,25 @@
 # Changelog
 
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions before 1.0 may change how things work.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions before 1.0 were for testing.
+
+## 1.0.0 - 2026-12-29
+
+The first full version.
+
+### Added
+
+- **Gestures.** Space Dive can now long press, double tap, swipe in any direction, drag one thing onto another, set a slider, scroll sideways and pinch to zoom. They follow the same rules as a tap. A swipe across a row, a drag or a double tap also waits for your OK unless you asked for that movement, because it can archive, delete or like something without saying so. If Android does not complete a gesture, it is reported as failed.
+- Checks that ask whether you are a person, such as "I'm not a robot" or a puzzle slider, are handed to you.
+- **OpenAI's voice model**, on the **Account** page beside ChatGPT. It is off until you add your own OpenAI API key, because a ChatGPT plan does not include it for other apps. Your phone still listens first. Only the sound of a request is sent, and if the answer takes more than 4 seconds the phone's own words are used.
+
+### Changed
+
+- The accessibility service now declares that it can perform gestures. Android's page for it says so too.
+- Space Dive now uses all the ways your phone understood a sentence, not only the first. If the first names no app but another does, that one counts, so "svigdi" becomes Swiggy. ChatGPT or Claude sees the other guesses too. This needs no key.
+
+### Fixed
+
+- The fields in **Your details** have their names above them, so you can still see which is which once they are filled in. The field you are typing in has a brighter edge.
 
 ## 0.19.0 - 2026-12-29
 

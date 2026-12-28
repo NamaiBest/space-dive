@@ -75,6 +75,12 @@ final class Guard {
         String s=java.text.Normalizer.normalize(label,java.text.Normalizer.Form.NFKC).replaceAll("\\p{Cf}+","").replace('_',' ').trim();
         return s.isEmpty()||strange(s)||PUBLIC.matcher(s).find()||MONEY.matcher(s).find()&&PRICE.matcher(s).matches()||(s.split("\\s+").length<=6?COMMIT:COMMIT_FIRST).matcher(s).find();
     }
+    private static final Pattern PERSON=p("captcha|not a robot|(?:you|you['’]re|you are) (?:a )?human|human verification|(?:slide|drag|swipe).{0,40}(?:puzzle|to verify)|verify (?:that )?(?:you|it)['’]?s? .{0,12}(?:human|you)|security (?:check|verification)");
+    /** A check that wants a person, not an app that acts for one. */
+    static boolean person(String page){return PERSON.matcher(page).find();}
+    private static final Pattern MOVE=p("\\b(?:swip|drag|slid|flick|mov(?:e|ing)|reorder|rearrang|arrange|put|drop)"),TWICE=p("\\b(?:doubl|twice|like|love|heart|zoom)");
+    /** The person asked for this kind of movement themselves. A double tap often means a like, which others see. */
+    static boolean moves(String verb,String said){return said!=null&&(verb.equals("double")?TWICE:MOVE).matcher(said).find();}
     static boolean search(String label){return label!=null&&SEARCH.matcher(label.replace('_',' ')).find();}
     // Said as "wikipedia", typed as "https://www.wikipedia.org". Small words carry nothing either.
     private static final Pattern FILLER=p("https?|www|com|org|net|in|co|io|gov|edu|uk|the|a|an|of|for|to|and|on|at|near|is|what");

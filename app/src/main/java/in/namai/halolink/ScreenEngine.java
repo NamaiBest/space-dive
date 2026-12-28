@@ -104,7 +104,7 @@ final class ScreenEngine {
     void cancel(){
         if(active&&steps>began&&trail.length()>0&&phase.matches("starting|thinking|acting|yours")){fault=phase.equals("yours")?"handed a step to the user, then stopped":"stopped before it was finished";review(false);}
         trail.setLength(0);typed.setLength(0);visited.clear();hinted.clear();worked.clear();place=fault=lesson=about="";slips=0;redo=false;
-        epoch++;fold++;active=false;main.removeCallbacksAndMessages(null);air.removeCallbacksAndMessages(null);SplitActivity.stop();ear.stop();quote=barBody=pending=null;under="";
+        epoch++;fold++;dives++;active=false;main.removeCallbacksAndMessages(null);air.removeCallbacksAndMessages(null);SplitActivity.stop();ear.stop();quote=barBody=pending=null;under="";
         used=rest=memo="";chained=muted=insist=hidden=false;ahead=null;line.clear();sore=lost=0;mark=null;
         if(inference!=null){inference.interrupt();inference=null;}
         if(overlay!=null){overlay.close();overlay=null;}
@@ -267,9 +267,10 @@ final class ScreenEngine {
             return;
         }
         if(ear.open())return;
-        used=rest="";
+        used=rest="";split=false;opens++;doubt=new ArrayList<>();
         ear.start(service,new Ear.Heard(){
             @Override public void words(String text,boolean ended){ScreenEngine.this.words(text,ended);}
+            @Override public void guesses(List<String> others){ScreenEngine.this.doubt=others;}
             @Override public void trouble(String problem){ScreenEngine.this.trouble(problem);}
             @Override public void loud(float level){if(overlay!=null)overlay.hear(level);}
         });
@@ -290,6 +291,19 @@ final class ScreenEngine {
         show(false,first?"Ready":title,"Tap to talk",first?problem:body,()->{insist=true;hear(title,body,then);});
         later(first?9000:60000,this::cancel);
     }
+    /** Other ways the last sentence was understood, and those that belong to the task in hand. */
+    private List<String> doubt=new ArrayList<>();
+    private String perhaps="";
+    /** "Order from svigdi" may have been "order from swiggy". If only a later guess names an app on this phone, that is what was said. */
+    private String likely(String said){
+        if(PhoneCatalog.find(service,said,false)==null)for(String s:doubt)if(PhoneCatalog.find(service,s,false)!=null)return s;
+        return said;
+    }
+    /** The planner sees the other guesses too, and picks what makes sense. */
+    private void doubts(){
+        if(!doubt.isEmpty()&&perhaps.length()<600)perhaps+=(perhaps.isEmpty()?"":" or ")+"“"+String.join("” or “",doubt)+"”";
+        doubt=new ArrayList<>();
+    }
     /** Called again and again while the person speaks, each time with the whole sentence so far. */
     private void words(String text,boolean ended){
         if(!active)return;
@@ -299,28 +313,35 @@ final class ScreenEngine {
         String said=Speech.after(used,text);
         // The recognizer may rewrite its last word at the end: "7 pm" becomes "seven p.m.". That is not something new.
         if(ended&&rest.isEmpty()&&!used.isEmpty()&&said.indexOf(' ')<0&&!Route.halt(said))said="";
-        if(said.isEmpty()){rest="";breath++;if(ended)used="";return;}
+        if(said.isEmpty()){
+            rest="";breath++;
+            // The whole sentence was already taken. Its other guesses still help the task it started.
+            if(ended){if(!used.isEmpty()&&goal!=null&&phase.matches("starting|thinking|acting"))doubts();used="";split=false;}
+            return;
+        }
+        if(ended&&used.isEmpty())said=likely(said);
         boolean same=said.equals(rest);
+        if(rest.isEmpty())ear.begin();
         rest=said;spoke=now();
         // Long after the last request, talk in the room is not shown either.
         if(!same&&(!idle()||now()<warm||Route.wanted(said)||Route.end(said)))saying(said);
         String head=Speech.head(said);
         if(head!=null){
             take(Speech.bare(head),head);
-            if(active){chained=true;words(text,ended);}
+            split=true;if(active){chained=true;words(text,ended);}
             return;
         }
-        if(ended){take(said,said);used="";return;}
+        if(ended){complete(said);used="";split=false;return;}
         if(same)return;
         int mine=++breath;
         PhoneCatalog.Lead lead=ahead==null&&idle()?PhoneCatalog.lead(service,said):null;
         if(lead!=null){if(lead.wait==0)advance(lead.app);else air.postDelayed(()->{if(active&&mine==breath)advance(lead.app);},lead.wait);}
         long wait=phase.equals("listening")&&goal!=null&&!Route.halt(said)?Math.max(1200,Speech.pause(said)):Speech.pause(said);
-        air.postDelayed(()->{if(active&&mine==breath&&!rest.isEmpty())take(rest,rest);},wait);
+        air.postDelayed(()->{if(active&&mine==breath&&!rest.isEmpty())complete(rest);},wait);
     }
     /** A tap on the pill while speaking: that was all. */
     private void finished(){
-        if(!rest.isEmpty())take(rest,rest);
+        if(!rest.isEmpty())complete(rest);
         else if(!ear.open()&&!muted){insist=true;sore=0;tune();draw();}
     }
     private boolean idle(){return phase.equals("result")||phase.equals("listening")&&goal==null;}
@@ -330,6 +351,51 @@ final class ScreenEngine {
         if(!service.allowed()){cancel();return;}
         String was=owner(front());
         if(a.launch(service)){ahead=a;under=was;barBody=null;show(true,"Opening",a.name,null,null);}
+    }
+    /** Part of what is being said was already done, so its sound no longer matches the rest. */
+    private boolean split;
+    /** Which visit of the pill, and which opening of the microphone, this is. */
+    private int dives,opens;
+    /** One whole request. If the person uses OpenAI's voice model, its sound is sent for better words, but only if the words would be used. */
+    private void complete(String words){
+        byte[] sound=split?null:ear.clip();
+        String w=Speech.whole(words);
+        if(sound==null||!Voice.on(service)||alone(w)||!meant(w)){take(words,words);return;}
+        int mine=tasks,visit=dives;
+        if(!phase.matches("listening|result")){
+            // A correction counts at once. Better words replace it when they come.
+            take(words,words);
+            Voice.better(service,sound,app,w,b->{
+                if(b.equals(w)||!active||visit!=dives)return;
+                if(mine==tasks&&goal!=null)goal=goal.replace("(heard while working) "+w,"(heard while working) "+b);
+                List<String> all=new ArrayList<>(line);int at=all.indexOf(w);
+                if(at>=0){all.set(at,b);line.clear();line.addAll(all);}
+            });
+            return;
+        }
+        breath++;rest="";used+=Speech.plain(words);saying(w);spoke=now();
+        Voice.better(service,sound,idle()?"":app,w,b->{
+            if(!active||visit!=dives)return;
+            if(!service.allowed()){cancel();return;}
+            // Someone may already be speaking again. That stays as it is.
+            String now=rest,was=used;int same=opens;
+            if(!b.equals(w))doubt=new ArrayList<>();
+            saying(b);take(b,b);
+            if(active&&ear.open()&&same==opens){rest=now;used=was;}
+        });
+    }
+    /** The phone does these without a planner, so their sound stays here. */
+    private boolean alone(String w){
+        if(Route.halt(w)||Route.end(w)||Route.dismiss(w)||Route.local(w)!=null||Control.heard(w)!=null)return true;
+        String name=PhoneCatalog.direct(w);
+        return name!=null&&PhoneCatalog.heard(service,name)!=null;
+    }
+    /** Would these words be used at all? The same rules as in take and followed. */
+    private boolean meant(String w){
+        if(w.isEmpty()||playing()&&!phase.equals("listening")&&!Route.wanted(w))return false;
+        if(phase.equals("listening"))return goal!=null||now()<=warm||Route.request(w)&&Route.wanted(w);
+        if(phase.equals("result"))return Route.request(w)&&(now()<=warm||Route.wanted(w)||Route.wrong(w));
+        return !phase.matches("waiting|yours|idle")&&!Route.consent(w)&&Route.request(w);
     }
     /** These words are complete. What follows in the same breath is separate. */
     private void take(String words,String from){
@@ -399,7 +465,7 @@ final class ScreenEngine {
         }
         if(asides>=8)return;
         asides++;saying(text);pending=text;track("the request was changed");
-        goal=goal.length()<2500?goal+"\n(heard while working) "+text:goal;
+        goal=goal.length()<2500?goal+"\n(heard while working) "+text:goal;doubts();
         queue.clear();extend();
         if(phase.equals("thinking")||phase.equals("asking")){
             if(inference!=null){inference.interrupt();inference=null;}
@@ -426,6 +492,7 @@ final class ScreenEngine {
         overheard=untapped;pending=null;asides=0;enter("starting");saying(request);service.watch(true);
         warm=Math.max(warm,now()+WARM);memo="";
         trail.setLength(0);typed.setLength(0);visited.clear();hinted.clear();worked.clear();place=fault=lesson=about=hoped="";slips=0;redo=false;
+        perhaps="";doubts();
         goal=said=request;deadline=SystemClock.elapsedRealtime()+TASK;tasks++;began=steps;
         thinks=still=refused=failures=0;history.setLength(0);queue.clear();opened.clear();seen.clear();before=null;hunt=named=outcome="";web=false;origin=null;ride=null;tapped=false;
         context=Memory.tell(service);
@@ -678,7 +745,7 @@ final class ScreenEngine {
         pending=null;enter("thinking");origin=frame;int mine=epoch;
         boolean unsure=overheard&&!redo&&thinks==1;
         show(!unsure,"Thinking",frame==null?"":app,null,null);
-        String g=goal,name=frame!=null&&frame.other!=null?app+" and "+frame.other.name+", side by side":app,mentioned=named,h=(memo.isEmpty()?"":"Your note: "+memo+"\n")+(history.length()==0?"Nothing has been done in this task yet.":history.toString()),c=context;
+        String g=perhaps.isEmpty()?goal:goal+"\n(the recognizer’s other guesses at these words: "+perhaps+")",name=frame!=null&&frame.other!=null?app+" and "+frame.other.name+", side by side":app,mentioned=named,h=(memo.isEmpty()?"":"Your note: "+memo+"\n")+(history.length()==0?"Nothing has been done in this task yet.":history.toString()),c=context;
         String screen=frame==null?"The phone’s home screen, or Space Dive itself, is in front. For privacy its contents are not read, so nothing is listed. That is normal. Open an app to work. If the person asks what is on it, say Space Dive doesn’t read the home screen.":frame.describe();
         List<String> near=new ArrayList<>();if(frame!=null)near.add(frame.pkg);if(frame!=null&&frame.other!=null)near.add(frame.other.pkg);if(!hoped.isEmpty())near.add(hoped);
         String notes=LessonBook.on(service)?LessonBook.get(service).hints(near,hinted):"";
@@ -750,11 +817,16 @@ final class ScreenEngine {
                 return;
             }
         }
-        ScreenFrame.Item item=origin==null?null:origin.get(s.index);
+        boolean touch=s.verb.matches(TOUCH);
+        ScreenFrame.Item item=origin==null?null:s.index<0&&s.verb.matches("swipe|zoom")?origin.whole:origin.get(s.index);
         String kind=s.verb.equals("enter")?"type":s.verb;
         if(item!=null&&item.kind.equals("secret")){handover("Fill in “"+brief(item.label,60)+"” yourself.",item,frame);return;}
-        if(item==null||!item.kind.equals(kind)){refuse("Item "+s.index+" cannot be used for "+s.verb+".");return;}
+        if(item==null||(touch?item.kind.equals("off"):!item.kind.equals(kind))){refuse("Item "+s.index+" cannot be used for "+s.verb+".");return;}
         if(frame==null||frame.match(item)==null){refuse("“"+Guard.clean(item.label)+"” is no longer on the screen.");return;}
+        // Such a check asks for a person. Space Dive is not one.
+        if(Guard.person(item.label)||s.verb.matches("hold|drag|swipe|slide")&&Guard.person(page(frame,item))){handover("This page checks that you are a person. Do this part yourself.",item,frame);return;}
+        aim=s.verb.equals("drag")?origin.get(Integer.parseInt(s.value)):null;
+        if(s.verb.equals("drag")&&(aim==null||aim==item||!aim.pkg.equals(item.pkg)||frame.match(aim)==null)){refuse("Item "+s.value+" is not a place to drop “"+Guard.clean(item.label)+"”.");return;}
         if(s.verb.equals("type")&&Form.asks(s.value)){
             String full=Form.fill(s.value,Details.get(service));
             if(full==null){refuse("That detail is not saved in Space Dive. If the form requires it, ask the user.");return;}
@@ -765,13 +837,13 @@ final class ScreenEngine {
     private void fill(ScreenFrame frame,ScreenFrame.Item item,HaloPlanner.Step s){
         String label=brief(item.label,60),in=called(item.pkg);
         boolean enter=s.verb.equals("enter");
-        String title=s.verb.equals("tap")?"Tapping":s.verb.equals("type")?"Typing":enter?"Entering":"up".equals(s.value)?"Scrolling up":"Scrolling",
-            about=s.verb.equals("tap")||s.verb.equals("type")?item.unnamed?"a button":label:enter?brief(typed(frame,item),40):in;
+        String title=s.verb.equals("tap")?"Tapping":s.verb.equals("type")?"Typing":enter?"Entering":s.verb.equals("hold")?"Holding":s.verb.equals("double")?"Double tapping":s.verb.equals("swipe")?"Swiping "+s.value:s.verb.equals("drag")?"Dragging":s.verb.equals("slide")?"Setting":s.verb.equals("zoom")?"Zooming "+s.value:"up".equals(s.value)?"Scrolling up":"Scrolling",
+            about=item.kind.equals("whole")||s.verb.equals("zoom")?in:s.verb.matches("tap|type|hold|double|swipe|drag|slide")?item.unnamed?"a button":label:enter?brief(typed(frame,item),40):in;
         Runnable go=()->use(item,s);
         if(!needsYou(frame,item,s)){perform(title,about,go);return;}
         enter("asking");extend();
         long asked=now();String agreed=frame.around(item);
-        show(false,"Confirm","Allow",enter?"Send “"+brief(typed(frame,item),300)+"” in "+in+"?":s.verb.equals("type")?"Type “"+brief(s.value,300)+"” in “"+label+"” in "+in+"?":"Press "+(item.unnamed?"the "+label:"“"+label+"”")+" in "+in+"?",()->{
+        show(false,"Confirm","Allow",enter?"Send “"+brief(typed(frame,item),300)+"” in "+in+"?":s.verb.equals("type")?"Type “"+brief(s.value,300)+"” in “"+label+"” in "+in+"?":phrase(s,"Press ","Hold ","Double tap ","Swipe ","Drag ","Set ",item.unnamed||item.kind.equals("whole")?label:"“"+label+"”")+" in "+in+"?",()->{
             // A tap that was already on its way was not an answer to this.
             if(now()-asked<600)return;
             AccessibilityNodeInfo root=front();String pkg=owner(root);
@@ -780,6 +852,35 @@ final class ScreenEngine {
         });
         later(120000,()->finish("Not pressed","“"+label+"” was left for you."));
         point(item.node,"Waiting for your OK");
+    }
+    /** Gestures that are touches on the screen, not presses a control offers by itself. */
+    private static final String TOUCH="hold|double|swipe|drag|zoom";
+    /** Where the item being dragged is to be dropped. */
+    private ScreenFrame.Item aim;
+    private String phrase(HaloPlanner.Step s,String tap,String hold,String twice,String swipe,String drag,String set,String what){
+        switch(s.verb){
+            case "hold":return hold+what;
+            case "double":return twice+what;
+            case "swipe":return swipe+s.value+" on "+what;
+            case "drag":return drag+what+" to “"+(aim==null?"":brief(Guard.clean(aim.label),60))+"”";
+            case "slide":return set+what+" to "+s.value+"%";
+            default:return tap+what;
+        }
+    }
+    private static String page(ScreenFrame frame,ScreenFrame.Item item){
+        StringBuilder page=new StringBuilder();
+        for(ScreenFrame.Item i:frame.of(item).items)page.append(i.label).append('\n');
+        return page.toString();
+    }
+    /** A touch lands on whatever is there, so everything under the finger counts, and the place where something is dropped. */
+    private List<ScreenFrame.Item> touched(ScreenFrame frame,ScreenFrame.Item item,HaloPlanner.Step s){
+        ScreenFrame.Item at=frame.match(item);Rect b=(at==null?item:at).bounds;int x=b.centerX(),y=b.centerY();
+        if(s.verb.equals("swipe")){
+            if(s.value.matches("left|right"))x+=(s.value.equals("left")?1:-1)*b.width()*3/10;else y+=(s.value.equals("up")?1:-1)*b.height()*3/10;
+        }
+        List<ScreenFrame.Item> all=frame.of(item).under(x,y);
+        all.add(item);if(s.verb.equals("drag")&&aim!=null)all.add(aim);
+        return all;
     }
     /** The control the planner means, looked up again on the screen as it is now. */
     private ScreenFrame.Item at(ScreenFrame frame,int id){
@@ -791,14 +892,19 @@ final class ScreenEngine {
     /** Consequences belong to the person: one tap on Halo's own bar, which no app or planner can press. */
     private boolean needsYou(ScreenFrame frame,ScreenFrame.Item item,HaloPlanner.Step s){return weighs(frame,item,s)&&(Approval.asked(service)||always(frame,item,s));}
     /** With the questions bypassed, these still wait: money, ending an account or wiping the phone, and switches that protect it. */
-    private static boolean always(ScreenFrame frame,ScreenFrame.Item item,HaloPlanner.Step s){
+    private boolean always(ScreenFrame frame,ScreenFrame.Item item,HaloPlanner.Step s){
         if(s.verb.equals("type"))return false;
-        StringBuilder page=new StringBuilder();
-        for(ScreenFrame.Item i:frame.of(item).items)page.append(i.label).append('\n');
-        if(s.verb.equals("enter"))return frame.web(item)&&Guard.costs(page.toString());
+        String page=page(frame,item);
+        if(s.verb.equals("enter"))return frame.web(item)&&Guard.costs(page);
+        if(!s.verb.matches(TOUCH))return lasting(frame,item,page);
+        for(ScreenFrame.Item i:touched(frame,item,s))if(lasting(frame,i,page))return true;
+        return false;
+    }
+    private static boolean lasting(ScreenFrame frame,ScreenFrame.Item item,String page){
         boolean settings=Guard.settings(item.pkg)&&!item.pkg.equals(GOOGLE);
         if((item.toggle||settings)&&Guard.guarded(item.label)||settings&&Guard.agrees(item.label)&&weighty(frame,item))return true;
-        return Guard.always(item.label,item.unnamed,page.toString());
+        // On a page with a price, a swipe over no control in particular could still move a slider that pays.
+        return Guard.always(item.label,item.unnamed||item.kind.equals("whole"),page);
     }
     private boolean weighs(ScreenFrame frame,ScreenFrame.Item item,HaloPlanner.Step s){
         if(s.verb.equals("enter")){
@@ -812,7 +918,21 @@ final class ScreenEngine {
             String old=typed(frame,item);
             return old.length()>40&&!s.value.contains(old)&&typed.indexOf(old)<0&&!Guard.search(item.label+" "+item.id);
         }
-        if(!s.verb.equals("tap")||answers(frame,item))return false;
+        if(s.verb.matches("scroll|zoom"))return false;
+        if(s.verb.matches(TOUCH)){
+            boolean across=s.verb.equals("swipe")&&s.value.matches("left|right");
+            for(ScreenFrame.Item i:touched(frame,item,s)){
+                // Up and down only scrolls, unless the control itself says that a swipe does something.
+                if(s.verb.equals("swipe")&&!across?Guard.moves("swipe",i.label)&&Guard.commits(i.label):heavy(frame,i))return true;
+            }
+            // A row swiped aside may be archived or deleted, and a double tap is often a like. Neither says so on the screen.
+            // Asking for the movement is not agreeing to pay with it.
+            return (across&&!frame.sideways(item)||s.verb.matches("drag|double"))&&!Guard.moves(s.verb,said)||(across||!s.verb.equals("swipe"))&&always(frame,item,s);
+        }
+        return !(s.verb.equals("tap")&&answers(frame,item))&&heavy(frame,item);
+    }
+    /** Would using this have an effect that is hard to undo, or that others see? */
+    private static boolean heavy(ScreenFrame frame,ScreenFrame.Item item){
         return item.unnamed||Guard.commits(item.label)||Guard.settings(item.pkg)&&(item.toggle||Guard.agrees(item.label))
             ||item.toggle&&(Guard.guarded(item.label)||item.flip&&!frame.web(item))||Guard.vague(item.label)&&weighty(frame,item);
     }
@@ -847,12 +967,36 @@ final class ScreenEngine {
         String label=Guard.clean(item.label);
         if(fresh==null){refuse("“"+label+"” was gone before Space Dive could use it.");return;}
         before=now.signature();
-        if(!now.apply(fresh,s.verb,s.value)){before=null;refuse("“"+label+"” did not accept "+s.verb+".");return;}
+        String value=s.value;
+        // To see what is on the right, the finger moves to the left.
+        boolean across=s.verb.equals("scroll")&&value.matches("left|right")&&now.sideways(fresh);
+        if(s.verb.matches(TOUCH)||across){
+            if(!s.verb.matches("hold|scroll")||!now.apply(fresh,s.verb,value)){touch(now,fresh,s,across?value.equals("left")?"right":"left":value);return;}
+        }else if(!now.apply(fresh,s.verb,s.value)){before=null;refuse("“"+label+"” did not accept "+s.verb+".");return;}
+        used(item,s);
+    }
+    /** A real touch. Android tells afterwards whether it was completed, and only then does it count as done. */
+    private void touch(ScreenFrame now,ScreenFrame.Item item,HaloPlanner.Step s,String value){
+        String label=Guard.clean(item.label);
+        ScreenFrame.Item end=s.verb.equals("drag")&&aim!=null?now.match(aim):null;
+        Rect on=now.spot(item),to=end==null?null:now.spot(end);
+        if(on==null||s.verb.equals("drag")&&to==null){before=null;refuse("“"+label+"” moved before Space Dive could use it.");return;}
+        int turn=epoch;
+        Runnable lost=()->{before=null;refuse("Android did not complete the "+s.verb+" on “"+label+"”. It had no confirmed effect.");};
+        boolean made=Gesture.make(service,now.of(item).window,s.verb,value,on,to,()->turn==epoch&&service.allowed(),done->{
+            if(turn!=epoch)return;
+            if(done)used(item,s);else lost.run();
+        });
+        if(!made){before=null;refuse("There is no free room for a "+s.verb+" on “"+label+"”: something covers it, or it is too small or at the edge.");return;}
+        later(5000,lost);
+    }
+    private void used(ScreenFrame.Item item,HaloPlanner.Step s){
+        String label=Guard.clean(item.label);
         refused=0;
         worked.add(item.pkg);track(s.verb+" "+(PhoneCatalog.browser(service,item.pkg)?"on a page":Lessons.part(item.id)));
         if(s.verb.equals("type")){typed.append(s.value).append(' ');}
         if(s.verb.equals("type"))hunt=Guard.search(item.label+" "+item.id)?item.pkg+"\n"+s.value.trim():"";
-        did(s.verb.equals("tap")?"Tapped “"+label+"”.":s.verb.equals("type")?"Typed in “"+label+"”.":s.verb.equals("enter")?"Pressed enter in “"+label+"”.":"Scrolled "+("up".equals(s.value)?"up":"down")+".");
+        did(s.verb.matches("tap|slide|"+TOUCH)&&!s.verb.equals("zoom")?phrase(s,"Tapped ","Held ","Double tapped ","Swiped ","Dragged ","Set ","“"+label+"”")+".":s.verb.equals("zoom")?"Zoomed "+s.value+".":s.verb.equals("type")?"Typed in “"+label+"”.":s.verb.equals("enter")?"Pressed enter in “"+label+"”.":"Scrolled "+(s.value.matches("up|left|right")?s.value:"down")+".");
     }
     private String signature(){
         AccessibilityNodeInfo root=front();String pkg=owner(root);

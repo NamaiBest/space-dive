@@ -7,6 +7,7 @@ class PackageManager {static final int PERMISSION_GRANTED=0;}
 class Context {static boolean granted=true;int checkSelfPermission(String s){return granted?0:-1;}}
 class LocaleList {static LocaleList getDefault(){return new LocaleList();}String toLanguageTags(){return Locale.getDefault().toLanguageTag()+",en-IN";}}
 class PhotoContacts {static String country(Context c){return "IN";}}
+class Voice {static boolean on(Context c){return false;}}
 class Build {static class VERSION {static int SDK_INT=36;}}
 class Bundle {String s;Bundle(String t){s=t;}ArrayList<String> getStringArrayList(String k){return s==null?null:new ArrayList<>(Arrays.asList(s));}}
 class Intent {String language;Intent(String a){}Object source,segments;Intent putExtra(String k,Object v){if(k.equals("language"))language=v.toString();if(k.equals("src"))source=v;if(k.equals("seg"))segments=v;return this;}}
@@ -21,7 +22,7 @@ class ParcelFileDescriptor {static int open;boolean closed;ParcelFileDescriptor(
 class Mic {
  static final int RATE=16000;interface Owner {void loud(float l);void lost();}
  static Mic now;static int made,open,lines;final Owner owner;boolean live=true;
- Mic(Context c,Owner o){owner=o;now=this;made++;open++;}
+  final Clip clip=null;Mic(Context c,boolean keep,Owner o){owner=o;now=this;made++;open++;}
  ParcelFileDescriptor connect()throws java.io.IOException{if(!live)throw new AssertionError("Closed microphone");lines++;return new ParcelFileDescriptor();}
  void disconnect(){} void close(){if(live){live=false;open--;}}
 }

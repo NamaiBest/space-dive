@@ -11,7 +11,7 @@
 [![Android 12+](https://img.shields.io/badge/Android-12%2B-78F3F7)](docs/COMPATIBILITY.md)
 [![Download APK](https://img.shields.io/badge/download-APK-F0A8FF)](https://github.com/NamaiBest/space-dive/raw/main/download/SpaceDive.apk)
 
-Tap the start button, the home screen widget or the power button, and say what you need. Space Dive opens your apps, taps, scrolls, types and fills in forms until it is done. Light goes slowly around the edge of the screen, soft while it listens, full while it works and amber when it needs you. A pill around the camera shows each step. It plans with **your own ChatGPT plan or Claude API key**, and it has no server in between.
+Tap the start button, the home screen widget or the power button, and say what you need. Space Dive opens your apps, taps, holds, swipes, scrolls, types and fills in forms until it is done. Light goes slowly around the edge of the screen, soft while it listens, full while it works and amber when it needs you. A pill around the camera shows each step. It plans with **your own ChatGPT plan or Claude API key**, and it has no server in between.
 
 <p align="center">
   <img src="assets/pill.webp" alt="The Space Dive pill during one task. It opens from the camera and listens, shows the words Open Messages and tell Sam I’m on my way, opens the app, taps and types while its logo changes shape, asks before it presses Send, reports that the message was sent, is muted and unmuted, and closes." width="860">
@@ -31,14 +31,17 @@ Partly proven. It is young, and it has run on one phone, a Galaxy S23. This is w
 | Glow, pill, mute, two apps side by side | On the S23, version 0.13, started by hand | Worked |
 | The setup guide over Android's settings, the model list, Space Dive in Android's list of assistants | On the S23, version 0.15, up to the last tap that turns each one on | Worked |
 | Listening without a break: ten recorded requests with 165 seconds of quiet between them | On the S23, version 0.16, recordings fed to the app's own listening code | All ten heard in one session, a few words wrong |
+| Using all the ways the phone understood a sentence | The same recordings on the S23 with the 1.0.0 speech settings, then the app's rules on a simulated phone | "Swiggy" was heard as "svigdi", but was among the other guesses |
+| Long press, double tap, swipes, drag, zoom, sliders and sideways scrolling | On the S23, version 1.0.0, on a test page of its own, not in other apps | All arrived as meant |
 | Safety rules, whole tasks, a hostile planner | Automated, on a simulated phone | Pass |
 | Page and pill layout at 36 screen sizes | Drawn by the app's own code, not on those phones | [Results](docs/COMPATIBILITY.md#screen-sizes) |
 | Android 12 to 16 | Code checked for missing features | Nobody has run it there yet |
 | **A real voice in a real room** | | **Not tested yet** |
 | **A task planned by Claude** | | **Not tested yet** |
+| **OpenAI's voice model with a real key** | | **Not tested yet** |
 | **Any other phone** | | **Not tested yet** |
 | **The power button and the widget, and the light with a real voice** | | **Not tested yet** |
-| **A whole task on version 0.19.0** | | **Not tested yet** |
+| **A whole task on version 1.0.0** | | **Not tested yet** |
 
 If you try it on another phone, please send a [phone report](https://github.com/NamaiBest/space-dive/issues/new?template=phone-report.yml). [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) has the full table.
 
@@ -53,7 +56,7 @@ Most assistants answer questions. Space Dive uses the apps you already have, the
  "Open LinkedIn        Look at the screen        Anything that sends,
   and look for   --->  Plan the next step  --->  pays, posts, books or
   design jobs"         Check it is allowed       deletes waits for
-      ^                Press, scroll, type       your tap
+      ^                Press, swipe, type        your tap
       |                        |
       |                        v
  Say more while        Look again, until
@@ -63,12 +66,11 @@ Most assistants answer questions. Space Dive uses the apps you already have, the
 It reads the labels Android gives to accessibility services, so it works with ordinary apps without special support from them.
 
 <p align="center">
-  <img src="assets/screens.png" alt="Four screens: the home page with the start button in front of streaming stars, light around the screen while it listens, the same light while it types a message, and a request to allow pressing Send with that button outlined in amber" width="100%">
+  <img src="assets/hold.webp" alt="An illustration: a hand holds a phone and presses its side button. Light in changing colours runs out from the button around the edge of the screen and shines on the fingers. The pill at the top shows Listening, then the words Find design jobs near me." width="100%">
 </p>
 <p align="center">
-  <img src="assets/launch.webp" alt="Space Dive starting. Light spreads from the power button around the edge of the screen and stays while it types a message. It turns amber and outlines the Send button while it waits for an OK." width="260">
+  <img src="assets/home.png" alt="The home page of Space Dive: Your phone, by voice. A round start button in front of streaming stars, then the permission mode and the ways to start." width="300">
 </p>
-<p align="center"><em>Drawn by the app's own code, with sample content.</em></p>
 
 ## Prerequisites
 
@@ -77,6 +79,7 @@ It reads the labels Android gives to accessibility services, so it works with or
   - a **ChatGPT plan**. You sign in in the browser, with no API key
   - a **Claude API key** from the [Claude Console](https://platform.claude.com). Anthropic bills it for what you use
 - Torch, volume, alarms and other simple commands need no account
+- Optional: an **OpenAI API key**, only if you want OpenAI's voice model beside your ChatGPT plan
 
 ## Quick start
 
@@ -136,10 +139,12 @@ space-dive/
 │   │   ├── ChatLinkService.java       # The accessibility service
 │   │   ├── Mic.java                   # One unbroken recording, kept in memory only
 │   │   ├── Ear.java, Speech.java      # Listening, and acting before the sentence ends
+│   │   ├── Voice.java, Clip.java      # OpenAI's voice model, only with your own API key
 │   │   ├── Route.java, Control.java   # Simple commands, no account needed
 │   │   ├── PhoneCatalog.java          # Finds apps by how people say their names
 │   │   ├── ScreenEngine.java          # Look, plan, check, act, look again
 │   │   ├── ScreenFrame.java           # Lists the controls on the screen
+│   │   ├── Gesture.java, Touch.java   # Long press, double tap, swipe, drag and zoom
 │   │   ├── Guard.java                 # What needs your tap, what is masked, what stays closed
 │   │   ├── HaloPlanner.java           # Instructions for the planner
 │   │   ├── Claude.java, PlanAuth.java # The two accounts
@@ -171,7 +176,7 @@ space-dive/
 
 ## How a task works
 
-1. **Hear.** Android turns your speech into text on the phone.
+1. **Hear.** Android turns your speech into text on the phone. If you add an OpenAI API key, OpenAI's voice model then corrects the words of each request.
 2. **Try the short way.** Torch, volume and alarms are done at once, without the internet.
 3. **Look.** The text and controls on the screen are listed. Codes and long numbers are masked.
 4. **Plan.** ChatGPT or Claude proposes the next steps as text. It cannot touch the phone.
@@ -244,7 +249,7 @@ This writes `SpaceDive.apk`. The first build makes a signing key at `~/.android/
 - It works on the screen in front of you, not in a small window or in the background.
 - A task ends after 10 minutes, 60 planning rounds, or five steps without effect.
 - There is no wake word.
-- Android's on-device speech recognition turns speech into text, because ChatGPT plans and Claude offer other apps no way to do it. It can mishear names. It works best with the speech model for your own English, such as Indian English. If that model is missing, Space Dive asks Android to download it and uses US English until then.
+- Android's on-device speech recognition turns speech into text. It can mishear names, so ChatGPT or Claude also sees its other guesses. [ChatGPT plans do not include audio for other apps](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations), and Claude's API takes no audio. With ChatGPT you can add an OpenAI API key to use OpenAI's voice model instead. Android's recognition works best with the speech model for your own English, such as Indian English. If that model is missing, Space Dive asks Android to download it and uses US English until then.
 - It is not on Google Play, whose rules do not allow accessibility access for this kind of app.
 
 ## Contributing

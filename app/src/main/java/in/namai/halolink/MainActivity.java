@@ -139,15 +139,13 @@ public final class MainActivity extends Activity {
     private void details() {
         java.util.Map<String, String> saved = Details.get(this);
         Sheet s = new Sheet(this, "Your details", "Space Dive fills these into forms for you. They are encrypted on this phone. " + Planner.name(this) + " is told only which ones you saved. Leave out passwords and card numbers.").hidden();
-        String[] hints = {"Full name", "Email", "Phone with country code", "Date of birth, DD/MM/YYYY", "Address"};
+        String[] names = {"Full name", "Email", "Phone", "Date of birth", "Address"}, hints = {"", "", "With country code", "DD/MM/YYYY", ""};
         int text = android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
         int[] types = {text | android.text.InputType.TYPE_TEXT_VARIATION_PERSON_NAME, text | android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, android.text.InputType.TYPE_CLASS_PHONE, android.text.InputType.TYPE_CLASS_DATETIME | android.text.InputType.TYPE_DATETIME_VARIATION_DATE, text | android.text.InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS};
         EditText[] fields = new EditText[Form.KEYS.length];
         for (int i = 0; i < fields.length; i++) {
-            fields[i] = Glass.field(this, hints[i], types[i]);
-            fields[i].setContentDescription(hints[i]);
+            fields[i] = Glass.field(s.body, names[i], hints[i], types[i], i == 0 ? 18 : 14);
             fields[i].setText(saved.get(Form.KEYS[i]));
-            Glass.add(s.body, fields[i], i == 0 ? 18 : 10);
         }
         s.then("Save", () -> {
             java.util.Map<String, String> now = new java.util.HashMap<>();

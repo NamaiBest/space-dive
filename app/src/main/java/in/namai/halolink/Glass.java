@@ -359,7 +359,17 @@ final class Glass {
         rows.addView(line, p);
     }
 
-    /** Every button in the app comes from here. Another app's window over it blocks the tap. */
+    /** A field with its name above it. A hint alone is gone once something is typed. */
+    static EditText field(LinearLayout into, String name, String hint, int type, int gap) {
+        TextView label = text(into.getContext(), name, 14, SOFT, true);
+        label.setPadding(dp(into.getContext(), 4), 0, 0, 0);
+        add(into, label, gap);
+        EditText e = field(into.getContext(), hint, type);
+        e.setId(View.generateViewId());
+        label.setLabelFor(e.getId());
+        add(into, e, 6);
+        return e;
+    }
     /** One line of text. The keyboard does not learn from it and nothing saves it on the way. */
     static EditText field(Context c, String hint, int type) {
         EditText e = new EditText(c);
@@ -372,15 +382,20 @@ final class Glass {
         e.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_NEXT | android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         e.setSaveEnabled(false);
-        GradientDrawable d = new GradientDrawable();
-        d.setCornerRadius(dp(c, 18));
-        d.setColor(0x66000000);
-        d.setStroke(dp(c, 1), 0x33ffffff);
-        e.setBackground(d);
+        android.graphics.drawable.StateListDrawable look = new android.graphics.drawable.StateListDrawable();
+        for (boolean used : new boolean[]{true, false}) {
+            GradientDrawable d = new GradientDrawable();
+            d.setCornerRadius(dp(c, 18));
+            d.setColor(0x66000000);
+            d.setStroke(dp(c, 1), used ? 0xccffffff : 0x33ffffff);
+            look.addState(used ? new int[]{android.R.attr.state_focused} : new int[0], d);
+        }
+        e.setBackground(look);
         e.setMinHeight(dp(c, 54));
         e.setPadding(dp(c, 16), dp(c, 10), dp(c, 16), dp(c, 10));
         return e;
     }
+    /** Every button in the app comes from here. Another app's window over it blocks the tap. */
     static Button button(Context c, CharSequence words, View.OnClickListener click) {
         Button b = new Button(c);
         b.setFilterTouchesWhenObscured(true);
