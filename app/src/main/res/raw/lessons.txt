@@ -1,0 +1,3 @@
+# Lessons that ship with Space Dive. One per line: package | app | lesson
+# Add a lesson only after someone has read it and tried it on a phone. See CONTRIBUTING.md.
+com.linkedin.android | LinkedIn | Job search is under the “Jobs” tab, in the field “Describe the job you want”.

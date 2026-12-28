@@ -1,0 +1,36 @@
+name: Phone report
+description: Tell us how Space Dive runs on your phone, good or bad
+labels: ["phone report"]
+body:
+  - type: markdown
+    attributes:
+      value: These reports fill in the table in docs/COMPATIBILITY.md. Issues are public, so crop out anything private.
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      placeholder: OnePlus 13, Android 16, OxygenOS 16
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Space Dive version
+    validations:
+      required: true
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What worked?
+      options:
+        - label: Accessibility access could be turned on, and stayed on after a day
+        - label: It heard me and showed my words
+        - label: The pill sits neatly around the camera
+        - label: The glow follows the screen corners
+        - label: “Turn on the torch”
+        - label: “Set an alarm for 7 tomorrow morning”
+        - label: “Open Clock and Calculator side by side”
+  - type: textarea
+    id: notes
+    attributes:
+      label: What looked or worked wrong?

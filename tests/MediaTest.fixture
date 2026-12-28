@@ -1,0 +1,101 @@
+package in.namai.halolink;
+import java.util.*;
+
+// Fake only the provider boundary. Tests use the real filtering, ordering and
+// deduplication logic without a device, real files or personal contacts.
+class Uri {
+    String value;
+    Uri(String s){value=s;}
+    Uri buildUpon(){return new Uri(value);}
+    Uri appendPath(String s){value+="/"+s;return this;}
+    Uri appendQueryParameter(String k,String v){return this;}
+    Uri build(){return this;}
+}
+class ContentUris {
+    static Uri withAppendedId(Uri uri,long id){return new Uri(uri.value+"/"+id);}
+}
+class Media {
+    static String IS_PENDING="is_pending",IS_TRASHED="is_trashed",SIZE="_size",_ID="_id",
+        VOLUME_NAME="volume",DATE_ADDED="date_added",DATE_TAKEN="datetaken";
+    static Uri EXTERNAL_CONTENT_URI=new Uri("external");
+    static Uri getContentUri(String volume){return new Uri(volume);}
+}
+class Build {static class VERSION {static int SDK_INT=36;}}
+class Bundle extends HashMap<String,Object> {
+    void putString(String k,String v){put(k,v);}
+    void putStringArray(String k,String[] v){put(k,v);}
+    void putInt(String k,int v){put(k,v);}
+}
+class Cursor implements AutoCloseable {
+    String[][] rows;int index=-1;
+    Cursor(String[][] r){rows=r;}
+    boolean moveToFirst(){index=-1;return moveToNext();}
+    boolean moveToNext(){return ++index<rows.length;}
+    String getString(int col){return rows[index][col];}
+    long getLong(int col){return Long.parseLong(getString(col));}
+    public void close(){}
+}
+class Phone {
+    static Uri CONTENT_FILTER_URI=new Uri("filter");
+    static String SEARCH_DISPLAY_NAME_KEY="name",SEARCH_PHONE_NUMBER_KEY="phone",
+        DISPLAY_NAME="display_name",NUMBER="number",NORMALIZED_NUMBER="normalized";
+}
+class TelephonyManager { String getSimCountryIso(){return "in";} }
+class Manifest {static class permission {static String READ_CONTACTS="read_contacts";}}
+class PackageManager {static int PERMISSION_GRANTED=0;}
+class ContentResolver {
+    static String QUERY_ARG_SQL_SELECTION="where", QUERY_ARG_SQL_SELECTION_ARGS="args",
+        QUERY_ARG_SQL_SORT_ORDER="sort",QUERY_ARG_LIMIT="limit";
+    String[][] added={},taken={},people={};
+    int contactReads;
+    Cursor query(Uri uri,String[] cols,Bundle args,Object signal){
+        String where=(String)args.get("where");
+        if(!where.contains("is_pending=0")||!where.contains("_size>0")||!where.contains(cols[1]+"<=?")
+           ||(Build.VERSION.SDK_INT>=30)!=where.contains("is_trashed=0") || !Integer.valueOf(1).equals(args.get("limit"))
+           ||!(cols[1]+" DESC, _id DESC").equals(args.get("sort")))throw new AssertionError(where);
+        return new Cursor(cols[1].equals(Media.DATE_ADDED)?added:taken);
+    }
+    Cursor query(Uri uri,String[] cols,String sel,String[] args,String sort){
+        if(!uri.value.startsWith("filter/"))throw new AssertionError();
+        contactReads++;return new Cursor(people);
+    }
+}
+class Context {
+    boolean allow=true;
+    ContentResolver resolver=new ContentResolver();
+    ContentResolver getContentResolver(){return resolver;}
+    int checkSelfPermission(String s){return allow?0:-1;}
+    TelephonyManager getSystemService(Class<TelephonyManager> t){return new TelephonyManager();}
+}
+public class MediaTest {
+    static int count;
+    static void ok(boolean v){if(!v)throw new AssertionError("case "+count);count++;}
+    public static void main(String[] args){
+        Context c=new Context();
+        ok(LatestImage.find(c)==null);
+        c.resolver.added=new String[][]{{"42","510","sd"}};
+        ok(LatestImage.find(c).value.equals("sd/42"));
+        c.resolver.taken=new String[][]{{"43","509999","internal"}};
+        ok(LatestImage.find(c).value.equals("sd/42"));
+        c.resolver.taken[0][1]="510000";
+        ok(LatestImage.find(c).value.equals("internal/43"));
+        c.resolver.taken[0][1]="510200";Build.VERSION.SDK_INT=29;
+        ok(LatestImage.find(c).value.equals("internal/43"));
+        c.resolver.added=new String[][]{};
+        ok(LatestImage.find(c).value.equals("internal/43"));
+        c.resolver.people=new String[][]{{"Lee One","+1 202 555 0101",null},
+                {"Lee Two","0012025550102",null},{"Lee Alias","+12025550101",null},{"Leela","+12025550103",null}};
+        c.allow=false;
+        ok(PhotoContacts.find(c,"Lee").isEmpty()&&c.resolver.contactReads==0);
+        c.allow=true;
+        ok(PhotoContacts.find(c,"Lee").size()==2);
+        ok(PhotoContacts.find(c,"lee ONE").get(0).digits.equals("12025550101"));
+        ok(PhotoContacts.find(c,"Lee Three").isEmpty());
+        ok(PhotoContacts.number("+12025550101","+12025550102","US")==null);
+        ok(PhotoContacts.number("123",null,"IN")==null);
+        ok(PhotoContacts.number("9876543210",null,"IN").equals("919876543210"));
+        ok(PhotoContacts.number("9876543210",null,"US")==null);
+        ok(PhotoContacts.number("+12025550103 ext 55",null,"US")==null);
+        System.out.println(count+" image and contact checks passed");
+    }
+}

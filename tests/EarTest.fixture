@@ -1,0 +1,60 @@
+package in.namai.halolink;
+import java.util.*;
+
+/** The one class that touches the microphone, with Android's recognizer stubbed. */
+class Manifest {static class permission {static final String RECORD_AUDIO="mic";}}
+class PackageManager {static final int PERMISSION_GRANTED=0;}
+class Context {static boolean granted=true;int checkSelfPermission(String s){return granted?0:-1;}}
+class Build {static class VERSION {static int SDK_INT=36;}}
+class Bundle {String s;Bundle(String t){s=t;}ArrayList<String> getStringArrayList(String k){return s==null?null:new ArrayList<>(Arrays.asList(s));}}
+class Intent {String language;Intent(String a){}Intent putExtra(String k,Object v){if(k.equals("language"))language=v.toString();return this;}}
+class RecognizerIntent {
+ static final String ACTION_RECOGNIZE_SPEECH="a",EXTRA_LANGUAGE_MODEL="m",LANGUAGE_MODEL_FREE_FORM="f",EXTRA_LANGUAGE="language",EXTRA_PARTIAL_RESULTS="p",EXTRA_MAX_RESULTS="x",
+  EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS="c",EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS="d";
+}
+interface RecognitionListener {
+ void onPartialResults(Bundle b);void onResults(Bundle b);void onError(int c);void onReadyForSpeech(Bundle b);void onBeginningOfSpeech();void onRmsChanged(float v);void onBufferReceived(byte[] b);void onEndOfSpeech();void onEvent(int t,Bundle b);
+}
+class SpeechRecognizer {
+ static final int ERROR_AUDIO=3,ERROR_CLIENT=5,ERROR_SPEECH_TIMEOUT=6,ERROR_NO_MATCH=7,ERROR_RECOGNIZER_BUSY=8,ERROR_INSUFFICIENT_PERMISSIONS=9;static final String RESULTS_RECOGNITION="r";
+ static boolean present=true;static int open,made,downloads,started;static SpeechRecognizer now;RecognitionListener l;Intent asked;boolean live=true;
+ static boolean isOnDeviceRecognitionAvailable(Context c){return present;}
+ static SpeechRecognizer createOnDeviceSpeechRecognizer(Context c){open++;made++;return now=new SpeechRecognizer();}
+ void setRecognitionListener(RecognitionListener x){l=x;} void startListening(Intent i){if(!live)throw new AssertionError("Destroyed");asked=i;started++;} void stopListening(){} void cancel(){} void triggerModelDownload(Intent i){downloads++;}
+ void destroy(){if(live){live=false;open--;}}
+}
+class Looper {static Looper getMainLooper(){return null;}}
+class SystemClock {static long now=1000;static long elapsedRealtime(){return now;}}
+class Handler {static Runnable next;Handler(Looper l){}boolean postDelayed(Runnable r,long d){next=r;return true;}}
+public class EarTest {
+ static int count;static String text,problem,partial;static Ear ear;static boolean stopAtEnd;
+ static void check(boolean ok,String why){count++;if(!ok)throw new AssertionError(why+" text="+text+" problem="+problem+" started="+SpeechRecognizer.started+" open="+SpeechRecognizer.open);}
+ static SpeechRecognizer begin(){
+  text=problem=partial=null;Handler.next=null;if(ear!=null)ear.stop();ear=new Ear();SpeechRecognizer.started=0;
+  ear.start(new Context(),new Ear.Heard(){
+   public void words(String s,boolean ended){if(!ended){partial=s;return;}text=s;if(stopAtEnd)ear.stop();}
+   public void trouble(String p){if(problem!=null)throw new AssertionError("Two problems");problem=p;}});
+  return SpeechRecognizer.now;
+ }
+ public static void main(String[] a){
+  Locale.setDefault(Locale.forLanguageTag("en-IN"));SpeechRecognizer r=begin();check(SpeechRecognizer.open==1&&r.asked.language.equals("en-IN"),"Listens in the phone’s language");
+  r.l.onPartialResults(new Bundle("open"));check("open".equals(partial),"Partial words");r.l.onResults(new Bundle("open clock"));
+  check("open clock".equals(text)&&SpeechRecognizer.open==1&&ear.open()&&SpeechRecognizer.started==2&&SpeechRecognizer.now==r,"The next session begins at once with the same recognizer");
+  for(int i=0;i<50;i++){SystemClock.now+=5000;r.l.onError(i%2==0?6:7);}check(problem==null&&ear.open()&&SpeechRecognizer.started==52&&SpeechRecognizer.open==1,"Silence never ends it");
+  r=begin();r.l.onPartialResults(new Bundle("open clock"));r.l.onError(7);check("open clock".equals(text)&&ear.open(),"Words heard before giving up count");text=null;SystemClock.now+=5000;r.l.onError(7);check(text==null,"But only once");
+  // A recognizer that gives up immediately, again and again, is broken. Do not spin.
+  r=begin();int loops=0;while(problem==null&&loops++<40){r.l.onError(7);if(problem==null){check(Handler.next!=null,"Waits before the next try");Handler.next.run();}}check(problem!=null&&loops<=8&&SpeechRecognizer.open==0&&!ear.open(),"Stops after a few instant failures");
+  stopAtEnd=true;r=begin();r.l.onResults(new Bundle("stop"));check(!ear.open()&&SpeechRecognizer.open==0&&SpeechRecognizer.started==1,"Stopping inside the callback starts nothing new");stopAtEnd=false;
+  r=begin();r.l.onError(8);check(problem==null&&SpeechRecognizer.open==0&&ear.open(),"Busy: tries again");Handler.next.run();check(SpeechRecognizer.open==1,"Second try");for(int i=0;i<4;i++){SpeechRecognizer.now.l.onError(8);if(problem==null)Handler.next.run();}check(problem!=null&&SpeechRecognizer.open==0,"Not for ever");
+  // A phone that refuses to start the same recognizer twice.
+  r=begin();r.l.onResults(new Bundle("one"));r.l.onError(8);Handler.next.run();SpeechRecognizer two=SpeechRecognizer.now;check(two!=r&&problem==null,"A new one takes over");two.l.onResults(new Bundle("two"));check(SpeechRecognizer.now!=two&&SpeechRecognizer.open==1&&ear.open(),"And from then on each session has its own");
+  r=begin();r.l.onError(8);Runnable late=Handler.next;ear.stop();int made=SpeechRecognizer.made;late.run();check(SpeechRecognizer.made==made&&SpeechRecognizer.open==0,"No retry after stop");
+  r=begin();r.l.onError(13);check(problem==null&&SpeechRecognizer.downloads==1&&SpeechRecognizer.now.asked.language.equals("en-US"),"Missing Indian English falls back to US English");
+  SpeechRecognizer.now.l.onError(13);check(problem.contains("speech model"),"No model at all is said plainly");
+  r=begin();ear.stop();r.l.onResults(new Bundle("late words"));r.l.onError(7);r.l.onPartialResults(new Bundle("late"));check(text==null&&problem==null&&partial==null&&SpeechRecognizer.open==0,"Nothing is heard after stop");
+  int before=SpeechRecognizer.made;Context.granted=false;begin();check(problem.contains("icrophone")&&SpeechRecognizer.made==before,"No permission, no recognizer");Context.granted=true;
+  r=begin();Context.granted=false;SystemClock.now+=5000;r.l.onError(7);check(problem.contains("icrophone")&&!ear.open(),"Permission taken away while listening");Context.granted=true;before=SpeechRecognizer.made;
+  SpeechRecognizer.present=false;begin();check(problem.contains("on-device")&&SpeechRecognizer.made==before,"No on-device speech means no other speech service");
+  System.out.println(count+" listening checks passed");
+ }
+}

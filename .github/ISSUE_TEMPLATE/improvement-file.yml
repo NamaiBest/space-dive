@@ -1,0 +1,26 @@
+name: Improvement file
+description: Share what Space Dive got wrong on your phone
+labels: ["improvement file"]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Check the file for names and private details before you attach it.
+  - type: textarea
+    id: file
+    attributes:
+      label: Improvement file
+      description: Drag space-dive-rsi.md here, or paste its text.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you ask for, and what happened instead?
+      description: Optional. The file does not include what you said. Leave out names and private details.
+  - type: checkboxes
+    id: checked
+    attributes:
+      label: Privacy
+      options:
+        - label: I have read the file, and it contains nothing private.
+          required: true

@@ -1,0 +1,32 @@
+# Build output
+*.apk
+!/download/SpaceDive.apk
+*.aab
+*.idsig
+*.dex
+*.class
+build/
+out/
+
+# Signing keys and secrets. Never commit these.
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.pem
+*.key
+.signing/
+.env
+.env.*
+
+# Improvement files can name the apps someone uses
+space-dive-rsi*.md
+
+# Local tools
+.DS_Store
+.idea/
+.vscode/
+.claude/settings.local.json
+local.properties
+__pycache__/
+*.log

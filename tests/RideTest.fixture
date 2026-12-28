@@ -1,0 +1,160 @@
+package in.namai.halolink;
+
+import java.util.ArrayList;
+
+// Minimal offline Android stand-in. No node can act unless the test explicitly
+// permits that exact node. Order controls and container parents are never permitted.
+class Rect {
+    int size;
+    boolean isEmpty(){return size==0;}
+    public boolean equals(Object o){return o instanceof Rect && ((Rect)o).size==size;}
+}
+class AccessibilityNodeInfo {
+    AccessibilityNodeInfo parent;
+    int size=80;
+    void getBoundsInScreen(Rect r){r.size=size;}
+    AccessibilityNodeInfo getParent(){return parent;}
+    String getClassName(){return "android.view.View";}
+    static final int ACTION_CLICK=16;
+    static AccessibilityNodeInfo permitted;
+    static int clicks;
+    String pkg="com.ubercab",text="",desc="",id="";
+    int window=7;
+    boolean visible=true,enabled=true,clickable,selected,edit,secret,fresh=true;
+    final ArrayList<AccessibilityNodeInfo> children=new ArrayList<>();
+    String getPackageName(){return pkg;}
+    String getViewIdResourceName(){return id;}
+    int getWindowId(){return window;}
+    boolean isVisibleToUser(){return visible;}
+    boolean isEnabled(){return enabled;}
+    boolean isClickable(){return clickable;}
+    boolean isSelected(){return selected;}
+    boolean isPassword(){return secret;}
+    boolean isEditable(){return edit;}
+    String getText(){if(secret||edit)throw new AssertionError("private text read");return text;}
+    String getContentDescription(){if(secret||edit)throw new AssertionError("private label read");return desc;}
+    int getChildCount(){return children.size();}
+    AccessibilityNodeInfo getChild(int i){return children.get(i);}
+    AccessibilityNodeInfo child(){
+        AccessibilityNodeInfo n=new AccessibilityNodeInfo();children.add(n);n.parent=this;return n;
+    }
+    boolean refresh(){return fresh;}
+    boolean performAction(int action){
+        if(this!=permitted || action!=ACTION_CLICK || ++clicks!=1)
+            throw new AssertionError("unexpected Uber action on "+text+" "+desc);
+        permitted=null;
+        return true;
+    }
+}
+
+public class RideTest {
+    static final String PLACE="India Gate";
+    static final String SEDAN="Go Sedan,Fare ₹395.81,estimated drop-off 12:54am, driver is 2 minutes away,estimated capacity 4";
+    static final String GO="Uber Go AC,Fare ₹394.22,estimated drop-off 12:54am, driver is 3 minutes away";
+    static AccessibilityNodeInfo root,head,marker,parent,sedan,go,choose,confirm;
+    static int count;
+    static void init(){
+        AccessibilityNodeInfo.permitted=null;AccessibilityNodeInfo.clicks=0;
+        root=new AccessibilityNodeInfo();
+        head=root.child();head.text="Choose a ride";
+        marker=root.child();marker.text=PLACE;marker.id="com.ubercab:id/map_marker_title";
+        parent=root.child();parent.clickable=true;parent.text="Confirm pickup";
+        sedan=parent.child();sedan.clickable=true;sedan.desc=SEDAN;
+        go=parent.child();go.clickable=true;go.desc="selected,"+GO;
+        choose=root.child();choose.clickable=true;choose.text="Choose Uber Go";
+        confirm=root.child();confirm.clickable=true;confirm.text="Confirm pickup";
+    }
+    static RideScreen read(){return RideScreen.read(root,PLACE);}
+    static void require(boolean b){
+        if(!b)throw new AssertionError("ride case "+(count+1));
+        count++;
+    }
+    static void reject(RideScreen view){
+        require(!view.select(view.find("Go Sedan")) && AccessibilityNodeInfo.clicks==0);
+        init();
+    }
+    public static void main(String[] args){
+        init();
+        RideScreen before=read();
+        require(before.ready() && before.cards.size()==2);
+        require(before.selected(before.find("Uber Go")) && !before.selected(before.find("Go Sedan")));
+        require(before.find("Premier")==null && before.find(null)==null);
+        require(before.find("go sedan").summary().equals("Go Sedan ₹395.81 (2 min)"));
+        require(!before.select(before.find("Uber Go")) && AccessibilityNodeInfo.clicks==0);
+        require(!before.select(read().find("Go Sedan")) && AccessibilityNodeInfo.clicks==0);
+        require(!before.select(null) && AccessibilityNodeInfo.clicks==0);
+
+        // Move selection from Uber Go to Go Sedan. Only the card itself may be tapped.
+        AccessibilityNodeInfo.permitted=sedan;
+        require(before.select(before.find("Go Sedan")) && AccessibilityNodeInfo.clicks==1);
+        go.desc=GO;sedan.desc="selected,"+SEDAN;choose.text="Choose Go Sedan";
+        RideScreen after=read();
+        require(after.selected(after.find("Go Sedan")) && !after.selected(after.find("Uber Go")));
+        require(!after.select(after.find("Go Sedan")) && AccessibilityNodeInfo.clicks==1);
+        require(!before.select(before.find("Go Sedan")) && AccessibilityNodeInfo.clicks==1);
+        require(after.summary(PLACE,"Go Sedan").contains("Go Sedan is selected."));
+        require(after.summary(PLACE,"Go Sedan").contains("No ride requested."));
+        choose.text="Choose Uber Go";
+        RideScreen mismatch=read();
+        require(!mismatch.selected(mismatch.find("Go Sedan")));
+        require(mismatch.summary(PLACE,"Go Sedan").contains("Could not verify"));
+        choose.text="Choose Go Sedan";go.selected=true;
+        RideScreen two=read();require(!two.selected(two.find("Go Sedan")));
+        init();go.desc=GO;sedan.selected=true;choose.text="Choose Go Sedan";
+        RideScreen androidSelection=read();require(androidSelection.selected(androidSelection.find("Go Sedan")));
+        reject(androidSelection);
+
+        marker.text="  INDIA\u00a0  gate  ";require(read().ready());init();
+        marker.text="India Gate Metro";reject(read());
+        marker.id="com.ubercab:id/other";reject(read());
+        marker.visible=false;reject(read());
+        marker.window++;reject(read());
+        marker.pkg="another.app";reject(read());
+        head.text="Confirm pickup";reject(read());
+        head.visible=false;reject(read());
+        root.pkg="another.app";reject(read());
+        sedan.secret=true;reject(read());
+        sedan.edit=true;reject(read());
+        sedan.clickable=false;reject(read());
+        sedan.visible=false;reject(read());
+        sedan.enabled=false;reject(read());
+        sedan.desc="Go Sedan,Fare unavailable";reject(read());
+        sedan.desc="Go Sedan,₹395.81";reject(read());
+        parent.child().desc=SEDAN;reject(read());
+
+        // Price-like strings on a final button must never become eligible.
+        for(String verb:new String[]{"Choose","Confirm","Request","Book","Schedule","Pay","Order","Reserve","Continue","Buy","Accept"}){
+            sedan.desc="";choose.desc=SEDAN;confirm.desc=SEDAN;confirm.text=verb+" Go Sedan";
+            choose.text="Choose Go Sedan";reject(read());
+            sedan.text=verb;reject(read());
+            sedan.desc=SEDAN+", "+verb+" pickup";reject(read());
+        }
+
+        // Stale nodes can mutate between the quote read and the final refresh.
+        RideScreen snap=read();sedan.fresh=false;reject(snap);
+        snap=read();sedan.window++;reject(snap);
+        snap=read();sedan.pkg="another.app";reject(snap);
+        snap=read();sedan.visible=false;reject(snap);
+        snap=read();sedan.enabled=false;reject(snap);
+        snap=read();sedan.clickable=false;reject(snap);
+        snap=read();sedan.selected=true;reject(snap);
+        snap=read();sedan.text="Confirm Go Sedan";reject(snap);
+        snap=read();sedan.desc="Choose Go Sedan";reject(snap);
+        snap=read();sedan.desc=GO;reject(snap);
+        snap=read();sedan.desc=SEDAN.replace("395.81","400.00");reject(snap);
+        snap=read();sedan.desc=SEDAN+", confirm";reject(snap);
+        snap=read();sedan.desc=SEDAN.replace("395.81","395.819");reject(snap);
+        sedan.clickable=false;parent.text="";parent.children.remove(go);parent.child().text="4 seats";
+        AccessibilityNodeInfo.permitted=parent;
+        snap=read();require(snap.select(snap.find("Go Sedan"))&&AccessibilityNodeInfo.clicks==1);
+        init();sedan.clickable=false;parent.text="";parent.children.remove(go);parent.child().text="Choose Go Sedan";reject(read());
+        sedan.clickable=false;parent.text="";parent.children.remove(go);parent.size=90;reject(read());
+        sedan.clickable=false;parent.text="";reject(read());
+        AccessibilityNodeInfo d=root;
+        for(int i=0;i<80;i++)d=d.child();
+        reject(read());
+        for(int i=0;i<660;i++)root.child();
+        reject(read());
+        System.out.println(count+" Uber selection and safety checks passed");
+    }
+}

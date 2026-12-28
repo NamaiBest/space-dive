@@ -1,0 +1,69 @@
+package in.namai.halolink;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+
+/** What goes to Claude and what comes back, without a network. A small JSON reader stands in for Android's. */
+class SharedPreferences {
+ final Map<String,String> m=new HashMap<>();boolean contains(String k){return m.containsKey(k);}String getString(String k,String d){return m.getOrDefault(k,d);}
+ SharedPreferences edit(){return this;}SharedPreferences putString(String k,String v){m.put(k,v);return this;}SharedPreferences remove(String k){m.remove(k);return this;}boolean commit(){return true;}void apply(){}
+}
+class Context {static final int MODE_PRIVATE=0;final Map<String,SharedPreferences> all=new HashMap<>();SharedPreferences getSharedPreferences(String s,int i){return all.computeIfAbsent(s,k->new SharedPreferences());}}
+class ScreenSettings {static SharedPreferences prefs(Context c){return c.getSharedPreferences("screen",0);}}
+class PlanAuth {static boolean connected(Context c){return true;}static String seal(String s){return "sealed:"+new StringBuilder(s).reverse();}static String unseal(String s)throws Exception{if(!s.startsWith("sealed:"))throw new Exception();return new StringBuilder(s.substring(7)).reverse().toString();}}
+class HaloPlanner {static final class Trouble extends IOException {final boolean retry;Trouble(String s,boolean r){super(s);retry=r;}}static String read(InputStream i,int n){return "";}}
+class JSONException extends Exception {JSONException(String s){super(s);}}
+class JSONObject {
+ final Map<String,Object> m=new LinkedHashMap<>();private int at;private String s;
+ JSONObject(){}
+ JSONObject(String t)throws JSONException{s=t;Object o=value();if(!(o instanceof JSONObject))throw new JSONException("object");m.putAll(((JSONObject)o).m);}
+ private void gap(){while(at<s.length()&&s.charAt(at)<=' ')at++;}
+ private Object value()throws JSONException{
+  gap();if(at>=s.length())throw new JSONException("end");char c=s.charAt(at);
+  if(c=='{'){at++;JSONObject o=new JSONObject();for(;;){gap();if(s.charAt(at)=='}'){at++;return o;}if(s.charAt(at)==','){at++;continue;}String k=(String)value();gap();at++;o.m.put(k,value());}}
+  if(c=='['){at++;JSONArray a=new JSONArray();for(;;){gap();if(s.charAt(at)==']'){at++;return a;}if(s.charAt(at)==','){at++;continue;}a.l.add(value());}}
+  if(c=='"'){StringBuilder b=new StringBuilder();for(at++;s.charAt(at)!='"';at++){char x=s.charAt(at);if(x=='\\'){x=s.charAt(++at);x=x=='n'?'\n':x;}b.append(x);}at++;return b.toString();}
+  int from=at;while(at<s.length()&&",]} ".indexOf(s.charAt(at))<0)at++;return s.substring(from,at);
+ }
+ JSONObject put(String k,Object v){m.put(k,v);return this;}JSONObject put(String k,int v){m.put(k,v);return this;}JSONObject put(String k,boolean v){m.put(k,v);return this;}boolean has(String k){return m.containsKey(k);}
+ String optString(String k){return optString(k,"");}String optString(String k,String d){Object o=m.get(k);return o==null?d:o.toString();}
+ String getString(String k)throws JSONException{if(!m.containsKey(k))throw new JSONException(k);return m.get(k).toString();}
+ JSONObject getJSONObject(String k)throws JSONException{if(!(m.get(k) instanceof JSONObject))throw new JSONException(k);return (JSONObject)m.get(k);}
+ JSONArray getJSONArray(String k)throws JSONException{return (JSONArray)m.get(k);}
+ static String text(Object o){return o instanceof String?"\""+((String)o).replace("\\","\\\\").replace("\"","\\\"").replace("\n","\\n")+"\"":String.valueOf(o);}
+ public String toString(){StringBuilder b=new StringBuilder("{");for(Map.Entry<String,Object> e:m.entrySet())b.append(b.length()>1?",":"").append(text(e.getKey())).append(":").append(text(e.getValue()));return b+"}";}
+}
+class JSONArray {
+ final List<Object> l=new ArrayList<>();JSONArray put(Object o){l.add(o);return this;}int length(){return l.size();}JSONObject getJSONObject(int i){return (JSONObject)l.get(i);}
+ public String toString(){StringBuilder b=new StringBuilder("[");for(Object o:l)b.append(b.length()>1?",":"").append(JSONObject.text(o));return b+"]";}
+}
+public class ClaudeTest {
+ static int count;static final String KEY="sk-ant-api03-not_a_real_key_0000000000";
+ static void check(boolean ok,String why){count++;if(!ok)throw new AssertionError(why);}
+ static String data(String... events){StringBuilder b=new StringBuilder();for(String e:events)b.append("event: x\ndata: ").append(e).append("\n\n");return b.toString();}
+ static String text(String s){return "{\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":"+JSONObject.text(s)+"}}";}
+ static String end(String why){return "{\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\""+why+"\"},\"usage\":{\"output_tokens\":5}}";}
+ static final String START="{\"type\":\"message_start\",\"message\":{\"id\":\"m\"}}",STOP="{\"type\":\"message_stop\"}",THINK="{\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"hidden\"}}";
+ static String read(String s)throws Exception{return Claude.stream(new ByteArrayInputStream(s.getBytes(StandardCharsets.UTF_8)));}
+ static void trouble(String s,String words,boolean retry)throws Exception{count++;try{String got=read(s);throw new AssertionError("Accepted "+got);}catch(HaloPlanner.Trouble t){if(!t.getMessage().contains(words)||t.retry!=retry)throw new AssertionError(t.getMessage()+" "+t.retry);}}
+ static void fails(int code,String body,String words,boolean retry){HaloPlanner.Trouble t=Claude.failure(code,body);check(t.getMessage().contains(words)&&t.retry==retry,code+": "+t.getMessage());}
+ public static void main(String[] a)throws Exception{
+  String b=Claude.body("claude-opus-5-6","RULES","{\"goal\":\"open\"}",true).toString();
+  check(b.equals("{\"model\":\"claude-opus-5-6\",\"max_tokens\":16000,\"stream\":true,\"system\":[{\"type\":\"text\",\"text\":\"RULES\",\"cache_control\":{\"type\":\"ephemeral\"}}],\"messages\":[{\"role\":\"user\",\"content\":\"{\\\"goal\\\":\\\"open\\\"}\"}],\"output_config\":{\"effort\":\"low\"},\"fallbacks\":\"default\"}"),"Request: "+b);
+  String p=Claude.body("claude-haiku-4-5","RULES","x",false).toString();check(!p.contains("effort")&&!p.contains("fallbacks"),"Plain request");
+  for(String s:new String[]{"claude-opus-5-6","claude-opus-5","claude-sonnet-5-6","claude-fable-5-2"})check(Claude.fallback(s),"Fallback "+s);for(String s:new String[]{"claude-haiku-5-5","claude-opus-4-8","claude-sonnet-5","claude-opus-5-60"})check(!Claude.fallback(s),"No fallback "+s);
+  check(read(data(START,THINK,text("{\"steps\":"),"{\"type\":\"ping\"}",text("[]}"),end("end_turn"),STOP)).equals("{\"steps\":[]}"),"The answer without the thinking");
+  trouble(data(START,text("no"),end("refusal"),STOP),"declined",false);trouble(data(START,text("{"),end("max_tokens"),STOP),"cut short",true);trouble(data(START,text("{")),"dropped",true);trouble(data(START,"{\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}"),"didn’t respond",true);
+  fails(401,"{}","API key",false);fails(402,"{}","credit",false);fails(400,"{\"error\":{\"message\":\"Your credit balance is too low\"}}","credit",false);fails(403,"","allowed",false);fails(404,"","model",false);fails(429,"","limit",false);fails(529,"","didn’t respond",true);fails(400,"","code 400",false);
+  // Only an ordinary API key. A Claude sign-in token is never used.
+  check(Claude.valid(KEY),"API key");for(String s:new String[]{"","sk-ant-oat01-0000000000000000000000000","sk-ant-admin01-000000000000000000000000","sk-ant-sid01-00000000000000000000000000","sk-proj-000000000000000000000000",KEY+"\nx-other: 1",KEY+" x"})check(!Claude.valid(s),"Refused "+s);
+  Context c=new Context();try{Claude.connect(c,"sk-ant-oat01-0000000000000000000000000");check(false,"Token accepted");}catch(HaloPlanner.Trouble t){check(!Claude.connected(c)&&!t.getMessage().contains("oat01"),"Refused before any request");}
+  // Choosing.
+  check(!Planner.claude(c)&&Planner.name(c).equals("ChatGPT")&&Planner.company(c).equals("OpenAI")&&Planner.ready(c),"ChatGPT unless the person chooses");
+  Planner.choose(c,true);check(Planner.name(c).equals("Claude")&&Planner.company(c).equals("Anthropic")&&!Planner.ready(c)&&!Planner.model(c).equals("model"),"Claude needs its own key and has its own model");
+  try{Claude.ask(c,"","r","x");check(false,"Asked without a key");}catch(HaloPlanner.Trouble t){check(t.getMessage().contains("Add your")&&!t.retry,"No key");}
+  c.getSharedPreferences("Halo.claude.v1",0).putString("key","damaged");try{Claude.ask(c,"","r","x");check(false,"Used a damaged key");}catch(HaloPlanner.Trouble t){check(!Claude.connected(c),"A key that cannot be read is removed");}
+  Planner.choose(c,false);check(!Planner.claude(c),"And back");
+  System.out.println(count+" Claude checks passed");
+ }
+}

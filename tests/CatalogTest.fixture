@@ -1,0 +1,74 @@
+package in.namai.halolink;
+import java.util.*;
+
+// PhoneCatalog with a small installed-app list. Android package queries are stubbed.
+class Context {String getPackageName(){return "in.namai.halolink";}PackageManager getPackageManager(){return new PackageManager();}void startActivity(Intent i){if(CatalogTest.moved&&i.action.equals("main"))throw new RuntimeException();CatalogTest.started=i.action;}}
+class ComponentName {ComponentName(String p,String c){}}
+// "enabled" is the default from the app file, not whether the entry works now.
+class ActivityInfo {String packageName,name="Main",label;boolean exported=true,enabled=true;}
+class Uri {static Uri fromParts(String a,String b,String c){return null;}}
+class ResolveInfo {ActivityInfo activityInfo;CharSequence loadLabel(PackageManager p){return activityInfo.label;}}
+class Telephony {static class Sms {static String getDefaultSmsPackage(Context c){return "com.google.messages";}}}
+class Intent {
+ static final String ACTION_MAIN="main",CATEGORY_LAUNCHER="l",ACTION_DIAL="dial",ACTION_VIEW="view",CATEGORY_BROWSABLE="b";static final int FLAG_ACTIVITY_NEW_TASK=1;String action;
+ Intent(String a){action=a;}Intent addCategory(String s){return this;}Intent addFlags(int f){return this;}
+ static Intent makeMainSelectorActivity(String a,String c){return new Intent(c);}
+ Intent(String a,Uri u){action=a;}
+ static Intent makeMainActivity(ComponentName c){return new Intent("main");}
+}
+class PackageManager {
+ static final int MATCH_ALL=1,MATCH_DEFAULT_ONLY=2;
+ ResolveInfo resolveActivity(Intent i,int f){
+  String p=i.action.endsWith("APP_EMAIL")?"a.mail":i.action.endsWith("APP_CALENDAR")?"a.cal":i.action.endsWith("APP_BROWSER")?"android":i.action.equals("dial")?"a.phone":null;
+  if(p==null)return null;ResolveInfo r=new ResolveInfo();r.activityInfo=new ActivityInfo();r.activityInfo.packageName=p;return r;
+ }
+ Intent getLaunchIntentForPackage(String p){return p.equals("com.linkedin.android")?new Intent("launch"):null;}
+ List<ResolveInfo> queryIntentActivities(Intent i,int f){
+  List<ResolveInfo> out=new ArrayList<>();
+  for(String row:CatalogTest.APPS){String[] p=row.split("=");if(i.action.equals("view")&&!p[1].equals("com.android.chrome"))continue; ResolveInfo r=new ResolveInfo();r.activityInfo=new ActivityInfo();r.activityInfo.label=p[0];r.activityInfo.packageName=p[1];r.activityInfo.enabled=p.length<3;out.add(r);}
+  return out;
+ }
+}
+class SystemClock {static long elapsedRealtime(){return 1;}}
+public class CatalogTest {
+ static final String[] APPS={"Clock=a.clock","Calculator=a.calc","Calendar=a.cal","Work Calendar=b.cal","Samsung Notes=a.notes","WhatsApp=com.whatsapp","Pages=x.surf","Chrome=com.android.chrome",
+  "ChatGPT=com.openai.chatgpt","Music=a.music","Music=b.music","Radio One=a.radio","Radio Two=b.radio","Google=com.google.search","Maps=com.google.maps","Messages=com.google.messages","Messages=com.samsung.messages",
+  "Uber=com.ubercab","Uber Eats=com.ubercab.eats","LinkedIn=com.linkedin.android=off by default","YouTube=com.google.youtube","Instagram=com.instagram.android","X=com.twitter.android","Gmail=a.mail","Phone=a.phone","Notebook=c.one","Notebook=com.sec.android.notebook"};
+ static boolean moved;static String started;
+ static void text(String got,String want){count++;if(!Objects.equals(got,want))throw new AssertionError("text "+count+" wanted "+want+" got "+got);}
+ static int count;
+ static void is(PhoneCatalog a,String want){count++;String got=a==null?null:a.pkg;if(!Objects.equals(got,want))throw new AssertionError("app "+count+" wanted "+want+" got "+got);}
+ static PhoneCatalog said(String s){return PhoneCatalog.find(new Context(),s,false);}
+ static void lead(String s,String pkg,long wait){count++;PhoneCatalog.Lead l=PhoneCatalog.lead(new Context(),s);if(!Objects.equals(l==null?null:l.app.pkg,pkg)||l!=null&&l.wait!=wait)throw new AssertionError(s+" -> "+(l==null?null:l.app.pkg+" "+l.wait));}
+ public static void main(String[] a){
+  Context c=new Context();
+  is(said("go to the stopwatch tab in Clock, then open Calculator and press 7"),"a.clock");
+  is(said("open Calculator and then Clock"),"a.calc");
+  is(said("open Work Calendar, then Clock"),"b.cal");is(said("check Calendar for Friday"),"a.cal");
+  is(said("read WhatsApp, then open Clock"),"com.whatsapp");is(said("play Music"),null);is(said("find my alarms"),null);
+  is(said("open the clockwork file"),null);is(said("use Chrome"),"com.android.chrome");
+  is(PhoneCatalog.find(c,"clock",true),"a.clock");is(PhoneCatalog.find(c,"Notes",true),null);
+  is(PhoneCatalog.named(c,"Notes"),"a.notes");is(PhoneCatalog.named(c,"Clock"),"a.clock");is(PhoneCatalog.named(c,"Radio"),null);is(PhoneCatalog.named(c,"o"),null);is(PhoneCatalog.named(c,"Nowhere"),null);
+  is(PhoneCatalog.named(c,"WhatsApp"),"com.whatsapp");is(PhoneCatalog.named(c,"Google Chrome"),"com.android.chrome");
+  is(PhoneCatalog.named(c,"Google Maps"),"com.google.maps");is(PhoneCatalog.named(c,"Google"),"com.google.search");is(PhoneCatalog.installed(c,"google maps"),"com.google.maps");
+  is(PhoneCatalog.named(c,"Google Messages"),"com.google.messages");is(PhoneCatalog.named(c,"Samsung Messages"),"com.samsung.messages");is(PhoneCatalog.named(c,"Messages"),"com.google.messages");is(PhoneCatalog.installed(c,"Music"),null);is(PhoneCatalog.installed(c,"the clock"),null);
+  is(PhoneCatalog.owner(c,"a.clock"),"a.clock");is(PhoneCatalog.owner(c,"com.android.launcher"),null);is(PhoneCatalog.owner(c,"com.android.chrome"),"com.android.chrome");
+  // LinkedIn runs from a holiday icon that is off by default. It is still installed.
+  is(PhoneCatalog.installed(c,"LinkedIn"),"com.linkedin.android");is(PhoneCatalog.installed(c,"linked in"),"com.linkedin.android");is(PhoneCatalog.named(c,"LinkedIn"),"com.linkedin.android");
+  is(said("look for jobs on linked in"),"com.linkedin.android");is(said("message her on what's app"),"com.whatsapp");is(said("find it on you tube"),"com.google.youtube");is(said("he linked it in the notes"),null);
+  is(PhoneCatalog.installed(c,"insta"),"com.instagram.android");is(PhoneCatalog.installed(c,"twitter"),"com.twitter.android");is(PhoneCatalog.installed(c,"X"),"com.twitter.android");is(PhoneCatalog.installed(c,"chat GPT"),"com.openai.chatgpt");
+  is(PhoneCatalog.installed(c,"email"),"a.mail");is(PhoneCatalog.installed(c,"calendar"),"a.cal");is(PhoneCatalog.installed(c,"dialer"),"a.phone");is(PhoneCatalog.installed(c,"browser"),null);
+  is(PhoneCatalog.heard(c,"linkdin"),"com.linkedin.android");is(PhoneCatalog.heard(c,"instagrams"),"com.instagram.android");is(PhoneCatalog.heard(c,"radio"),null);is(PhoneCatalog.heard(c,"notebooc"),null);is(PhoneCatalog.heard(c,"linkedin website"),null);is(PhoneCatalog.heard(c,"clocks and hats"),null);
+  is(PhoneCatalog.named(c,"Swiggy | LinkedIn | Clock"),"com.linkedin.android");is(PhoneCatalog.named(c,"Swiggy | Zomato"),null);is(PhoneCatalog.named(c,"Notebook"),null);is(PhoneCatalog.named(c,"Samsung Notebook"),"com.sec.android.notebook");
+  text(PhoneCatalog.similar(c,"Radio"),"Radio One, Radio Two");text(PhoneCatalog.similar(c,"Notebook"),"Notebook, Samsung Notebook");text(PhoneCatalog.similar(c,"Swiggy"),"");
+  for(String s:new String[]{"open LinkedIn","Open the LinkedIn app.","hey, can you please open up LinkedIn for me?","launch LinkedIn on my phone","take me to LinkedIn","okay go to LinkedIn now"})text(PhoneCatalog.direct(s),"LinkedIn");
+  text(PhoneCatalog.direct("message Asha"),null);text(PhoneCatalog.first("open LinkedIn and look for jobs"),"LinkedIn");text(PhoneCatalog.first("Open LinkedIn, then search for Asha"),"LinkedIn");text(PhoneCatalog.first("open LinkedIn"),null);
+  text(""+PhoneCatalog.browser(c,"com.android.chrome")+PhoneCatalog.browser(c,"com.linkedin.android"),"truefalse");
+  // Opening before the sentence is over.
+  lead("open linkedin","com.linkedin.android",250);lead("open linked in and","com.linkedin.android",0);lead("Open LinkedIn, find","com.linkedin.android",0);lead("can you open the clock app","a.clock",0);lead("open Uber","com.ubercab",800);lead("open Uber and book","com.ubercab",0);lead("open Uber eats","com.ubercab.eats",250);lead("open uber eats and find","com.ubercab.eats",0);lead("go to work calendar","b.cal",250);
+  lead("open x","com.twitter.android",800);lead("open X and","com.twitter.android",0);for(String s:new String[]{"open","open the","open Uber website","open clock face","open music","open swiggy and","find LinkedIn","I open LinkedIn","open maps of Delhi"})lead(s,null,0);
+  // The icon changed after the list was read.
+  moved=true;text(""+PhoneCatalog.installed(c,"LinkedIn").launch(c)+started,"truelaunch");text(""+PhoneCatalog.installed(c,"Clock").launch(c),"false");
+  System.out.println(count+" app matching checks passed");
+ }
+}

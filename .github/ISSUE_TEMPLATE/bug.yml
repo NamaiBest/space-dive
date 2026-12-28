@@ -1,0 +1,36 @@
+name: Bug
+description: Space Dive did the wrong thing, got stuck or crashed
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Leave out names, messages, account details and private screenshots.
+  - type: textarea
+    id: asked
+    attributes:
+      label: What did you ask for, and what happened?
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: Which app was open?
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      placeholder: Pixel 9, Android 16
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Space Dive version
+      placeholder: "0.14.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: account
+    attributes:
+      label: Planning account
+      options: [ChatGPT, Claude, Not connected]

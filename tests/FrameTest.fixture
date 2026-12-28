@@ -1,0 +1,82 @@
+package in.namai.halolink;
+
+/** What Halo reads from a screen, what it leaves out, and what it is willing to use. */
+public class FrameTest {
+ static int count;
+ static void check(boolean ok,String why){count++;if(!ok)throw new AssertionError(why);}
+ static AccessibilityNodeInfo page(){return Phone.window("web");}
+ static ScreenFrame read(AccessibilityNodeInfo n){return new ScreenFrame(n,"web");}
+ static String shown(AccessibilityNodeInfo n){return read(n).describe();}
+ static void has(AccessibilityNodeInfo n,String row){check(shown(n).contains(row),"Missing ["+row+"] in\n"+shown(n));}
+ static void lacks(AccessibilityNodeInfo n,String s){check(!shown(n).contains(s),"Exposed ["+s+"] in\n"+shown(n));}
+ static ScreenFrame.Item one(ScreenFrame f,String kind){for(ScreenFrame.Item i:f.items)if(i.kind.equals(kind))return i;throw new AssertionError("No "+kind+" in\n"+f.describe());}
+ static void labels(){
+  AccessibilityNodeInfo p=page();Phone.text(p,"Full name",300);AccessibilityNodeInfo f=Phone.field(p,"",360);
+  has(p,"type Full name (empty)");f.text="Asha";has(p,"type Full name = \"Asha\"");
+  AccessibilityNodeInfo far=Phone.field(p,"",900);has(p,"type Text field (empty)");far.res="app:id/cityName";has(p,"type city name (empty)");
+  far.labelled=Phone.text(page(),"City",1);has(p,"type City (empty)");far.extra="Town";has(p,"type Town (empty)");far.desc="Village";has(p,"type Village (empty)");far.hint="Hamlet";has(p,"type Hamlet (empty)");
+  AccessibilityNodeInfo radio=p.child();radio.y=1000;radio.click=radio.check=true;radio.extra="Vegetarian";has(p,"tap Vegetarian (off)");radio.checked=true;has(p,"tap Vegetarian (on)");
+  Build.VERSION.SDK_INT=35;has(p,"tap unnamed button (middle left) (on)");check(one(read(p),"tap").unnamed,"Unnamed is marked");Build.VERSION.SDK_INT=36;check(!one(read(p),"tap").unnamed,"Named is not marked");
+  AccessibilityNodeInfo row=p.child();row.click=true;row.y=1200;row.child().text="Inbox";row.child().text="3 new";AccessibilityNodeInfo inner=row.child();inner.click=true;inner.text="Star";
+  has(p,"tap Inbox · 3 new");has(p,"tap Star");
+  AccessibilityNodeInfo off=Phone.button(p,"Next",1400);off.enabled=false;has(p,"off Next");off.enabled=true;off.selected=true;has(p,"tap Next (selected)");
+ }
+ static void secrets(){
+  for(int i=0;i<7;i++){
+   AccessibilityNodeInfo p=page(),f=p.child();f.edit=true;f.y=360;f.text="hunter2";
+   if(i==0){f.pass=true;f.hint="Password";}if(i==1)f.hint="Enter OTP";if(i==2)f.res="app:id/cvv";if(i==3)f.desc="Card number";if(i==4)f.extra="UPI PIN";
+   if(i==5){f.hint="6 digits";f.desc="Verification code";}
+   if(i==6){f.hint="XXXX";p.children.add(0,Phone.text(page(),"Enter OTP",300));p.children.get(0).id=p.id;}
+   ScreenFrame s=read(p);ScreenFrame.Item x=one(s,"secret");
+   lacks(p,"hunter2");check(!s.apply(x,"type","a")&&!s.apply(x,"tap","")&&!s.apply(x,"enter",""),"Secret field used "+i);
+  }
+  AccessibilityNodeInfo p=page();Phone.field(p,"PIN code",300).text="302001";has(p,"type PIN code");
+  p=page();Phone.text(p,"Your OTP is 482913",300);lacks(p,"482913");has(p,"[code]");
+  p=page();Phone.field(p,"Notes",300).text="Card 4111 1111 1111 1111";lacks(p,"4111");
+ }
+ static void bounds(){
+  AccessibilityNodeInfo p=page();Phone.button(p,"Shown",300);Phone.button(p,"Hidden",400).visible=false;Phone.button(p,"Foreign",500).pkg="other";Phone.button(p,"Elsewhere",600).id++;
+  has(p,"tap Shown");lacks(p,"Hidden");lacks(p,"Foreign");lacks(p,"Elsewhere");
+  p=page();for(int i=0;i<400;i++)Phone.button(p,"Row "+i,300);check(read(p).items.size()<=ScreenFrame.MAX_ITEMS,"Item limit");check(shown(p).length()<12000,"Text limit");
+  p=page();AccessibilityNodeInfo n=p;for(int i=0;i<200;i++){n=n.child();n.text="Deep "+i;n.y=300+i;}check(read(p).items.size()<100,"Depth limit");
+  p=page();p.click=true;lacks(p,"unnamed");
+  p=page();AccessibilityNodeInfo sw=p.child();sw.click=true;sw.res="web:id/switch_container";sw.y=300;check(one(read(p),"tap").unnamed&&one(read(p),"tap").label.startsWith("unnamed switch"),"A switch without a name needs the person");
+  sw.res="web:id/switch_camera";check(!one(read(p),"tap").unnamed,"A named control does not");
+ }
+ static void halves(){
+  AccessibilityNodeInfo p=page(),q=Phone.window("mail");Phone.halves(p,q);Phone.button(p,"Same",300);Phone.button(q,"Same",1500);Phone.done.clear();
+  ScreenFrame a=read(p),b=new ScreenFrame(q,"mail");a.other=b;a.name="Web";b.name="Mail";ScreenFrame c=read(p),d=new ScreenFrame(q,"mail");d.other=c;
+  check(a.describe().equals("[Top half: Web, in use]\n0 tap Same\n[Bottom half: Mail]\n1 tap Same\n"),a.describe());check(a.signature().equals(d.signature()),"Moving between halves is not a change");
+  check(a.get(0).pkg.equals("web")&&a.get(1).pkg.equals("mail")&&a.get(2)==null&&d.get(1).pkg.equals("mail"),"Numbers run on");check(d.match(a.get(1)).pkg.equals("mail")&&d.match(a.get(0)).pkg.equals("web")&&read(p).match(a.get(1))==null,"Same name, right app");
+  check(a.apply(a.get(1),"tap","")&&ScreenFrame.apart(p,q)&&!ScreenFrame.apart(p,p),"Either half can be used");Phone.beside=null;
+ }
+ static void use(){
+  AccessibilityNodeInfo p=page(),b=Phone.button(p,"Next",300),f=Phone.field(p,"City",400),q=Phone.field(p,"Search",500),l=p.child();l.scroll=true;l.y=700;
+  ScreenFrame s=read(p);ScreenFrame.Item next=s.get(0),city=s.get(1),search=s.get(2),list=s.get(3);Phone.done.clear();Phone.keyboards=0;
+  check(s.apply(next,"tap","")&&Phone.done.contains("TAP Next"),"Tap");check(!s.apply(next,"type","x")&&!s.apply(next,"scroll","down")&&!s.apply(next,"fly",""),"Wrong verb");
+  check(s.apply(city,"type","Jaipur")&&f.text.equals("Jaipur")&&Phone.keyboards==0,"Typing keeps the keyboard closed");check(!s.apply(city,"tap",""),"Fields are not pressed");
+  check(s.apply(search,"type","India")&&Phone.keyboards==1,"A search bar gets focus");check(s.apply(search,"enter","")&&Phone.done.contains("ENTER India"),"Enter");
+  f.stubborn=true;check(s.apply(city,"type","Agra")&&f.text.equals("Agra")&&f.focused,"A field that needs focus gets it");
+  check(s.apply(list,"scroll","up")&&s.apply(list,"scroll","down")&&Phone.done.contains("UP")&&Phone.done.contains("DOWN"),"Scroll");
+  check(!s.apply(null,"tap","")&&!s.apply(read(p).get(0),"tap","")&&s.get(-1)==null&&s.get(99)==null,"Items from another reading");
+  Build.VERSION.SDK_INT=29;check(!s.apply(search,"enter",""),"Enter needs Android 11");Build.VERSION.SDK_INT=36;
+  for(int i=0;i<6;i++){
+   b.gone=i==0;b.visible=i!=1;b.enabled=i!=2;b.pkg=i==3?"other":"web";b.id=i==4?-1:p.id;b.edit=i==5;
+   check(!s.apply(next,"tap",""),"Changed control used "+i);
+  }
+  f.hint="Enter OTP";check(!s.apply(city,"type","1"),"A field that became secret");
+  f.hint="City";f.pass=true;check(!s.apply(city,"type","1"),"A field that became a password");
+  p=page();f=Phone.text(p,"hunter2",300);f.pass=true;check(!read(p).describe().contains("hunter2"),"A shown password was read");
+  p=page();AccessibilityNodeInfo go=Phone.button(p,"Next",300);s=read(p);ScreenFrame.Item press=s.get(0);go.pass=true;check(!s.apply(press,"tap",""),"A button that became a password");
+ }
+ static void matching(){
+  AccessibilityNodeInfo p=page(),a=Phone.button(p,"Add",300),b=Phone.button(p,"Add",400);ScreenFrame s=read(p);ScreenFrame.Item second=s.get(1);
+  check(read(p).match(second).node==b,"Same place");b.y=450;check(read(p).match(second)==null,"Two candidates, none in place");
+  p.children.remove(a);check(read(p).match(second).node==b,"The only candidate may move");b.text="Remove";check(read(p).match(second)==null,"Renamed button");
+  p=page();AccessibilityNodeInfo bar=Phone.field(p,"Search or type URL",100);bar.res="chrome:id/url_bar";ScreenFrame.Item old=read(p).get(0);
+  bar.hint="";bar.text="example.org";check(read(p).match(old)!=null,"An address bar that lost its name");bar.res="chrome:id/other";check(read(p).match(old)==null,"A different field");
+  bar.res="";bar.hint="Search";old=read(p).get(0);bar.hint="";check(read(p).match(old)!=null,"Same place without an id");bar.y=300;check(read(p).match(old)==null,"Moved and renamed");
+  String before=read(p).signature();bar.text="example.com";check(!read(p).signature().equals(before),"New text is a change");before=read(p).signature();check(read(p).signature().equals(before),"No change");
+ }
+ public static void main(String[] a){labels();secrets();bounds();halves();use();matching();System.out.println(count+" screen reading checks passed");}
+}
