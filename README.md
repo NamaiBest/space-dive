@@ -21,30 +21,6 @@ Tap the start button, the home screen widget or the power button, and say what y
 >
 > This project has **no cryptocurrency, token or paid sponsorship**. Anything claiming otherwise is a scam.
 
-## Does it actually work?
-
-Partly proven. It is young, and it has run on one phone, a Galaxy S23. This is what has been checked and how:
-
-| Checked | How | Result |
-|---|---|---|
-| Opening apps, a job search in LinkedIn, Calculator, Clock, a practice form, follow-ups, corrections | On the S23, versions 0.8 to 0.12, with test speech instead of a microphone | Worked |
-| Glow, pill, mute, two apps side by side | On the S23, version 0.13, started by hand | Worked |
-| The setup guide over Android's settings, the model list, Space Dive in Android's list of assistants | On the S23, version 0.15, up to the last tap that turns each one on | Worked |
-| Listening without a break: ten recorded requests with 165 seconds of quiet between them | On the S23, version 0.16, recordings fed to the app's own listening code | All ten heard in one session, a few words wrong |
-| Using all the ways the phone understood a sentence | The same recordings on the S23 with the 1.0.0 speech settings, then the app's rules on a simulated phone | "Swiggy" was heard as "svigdi", but was among the other guesses |
-| Long press, double tap, swipes, drag, zoom, sliders and sideways scrolling | On the S23, version 1.0.0, on a test page of its own, not in other apps | All arrived as meant |
-| Safety rules, whole tasks, a hostile planner | Automated, on a simulated phone | Pass |
-| Page and pill layout at 36 screen sizes | Drawn by the app's own code, not on those phones | [Results](docs/COMPATIBILITY.md#screen-sizes) |
-| Android 12 to 16 | Code checked for missing features | Nobody has run it there yet |
-| **A real voice in a real room** | | **Not tested yet** |
-| **A task planned by Claude** | | **Not tested yet** |
-| **OpenAI's voice model with a real key** | | **Not tested yet** |
-| **Any other phone** | | **Not tested yet** |
-| **The power button and the widget, and the light with a real voice** | | **Not tested yet** |
-| **A whole task on version 1.0.0** | | **Not tested yet** |
-
-If you try it on another phone, please send a [phone report](https://github.com/NamaiBest/space-dive/issues/new?template=phone-report.yml). [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) has the full table.
-
 ## What this is
 
 Most assistants answer questions. Space Dive uses the apps you already have, the way you would: by looking at the screen and pressing things.
@@ -66,10 +42,9 @@ Most assistants answer questions. Space Dive uses the apps you already have, the
 It reads the labels Android gives to accessibility services, so it works with ordinary apps without special support from them.
 
 <p align="center">
-  <img src="assets/hold.webp" alt="An illustration: a hand holds a phone and presses its side button. Light in changing colours runs out from the button around the edge of the screen and shines on the fingers. The pill at the top shows Listening, then the words Find design jobs near me." width="100%">
-</p>
-<p align="center">
-  <img src="assets/home.png" alt="The home page of Space Dive: Your phone, by voice. A round start button in front of streaming stars, then the permission mode and the ways to start." width="300">
+  <img src="assets/home.png" alt="The home page of Space Dive: Your phone, by voice. A round start button in front of streaming stars, then the permission mode and the ways to start." width="30%">
+  &nbsp;
+  <img src="assets/hold.webp" alt="An example task, with asking before it sends turned off. On a phone, Space Dive hears Open WhatsApp and text Mom that I’ll be there in 5, opens WhatsApp, taps Mom, types the message and sends it, while light moves around the edge of the screen." width="63.4%">
 </p>
 
 ## Prerequisites
