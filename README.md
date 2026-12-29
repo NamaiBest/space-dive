@@ -44,7 +44,7 @@ It reads the labels Android gives to accessibility services, so it works with or
 <p align="center">
   <img src="assets/home.png" alt="The home page of Space Dive: Your phone, by voice. A round start button in front of streaming stars, then the permission mode and the ways to start." width="30%">
   &nbsp;
-  <img src="assets/hold.webp" alt="An example task, with asking before it sends turned off. On a phone, Space Dive hears Open WhatsApp and text Mom that I’ll be there in 5, opens WhatsApp, taps Mom, types the message and sends it, while light moves around the edge of the screen." width="63.4%">
+  <img src="assets/hold.webp" alt="An example task, with asking before it sends turned off. A hand holds a phone. Space Dive hears Open WhatsApp and text Mom that I’ll be there in 5, opens WhatsApp, taps Mom, types the message and sends it, while light moves around the edge of the screen." width="63.4%">
 </p>
 
 ## Prerequisites
