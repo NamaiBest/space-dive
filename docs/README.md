@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banner.png" alt="Space Dive: your AI agent for tasks on your phone. A phone with a glowing edge sets a 7:00 alarm inside the Orbit logo." width="100%">
+  <img src="../assets/banner.png" alt="Space Dive: your AI agent for tasks on your phone. A phone with a glowing edge sets a 7:00 alarm inside the Orbit logo." width="100%">
 </p>
 
 # Space Dive
@@ -7,14 +7,14 @@
 *Your AI agent for tasks on your phone.*
 
 [![CI](https://github.com/NamaiBest/space-dive/actions/workflows/ci.yml/badge.svg)](https://github.com/NamaiBest/space-dive/actions/workflows/ci.yml)
-[![Licence: GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-A3AAFF)](LICENSE)
-[![Android 12+](https://img.shields.io/badge/Android-12%2B-78F3F7)](docs/COMPATIBILITY.md)
+[![Licence: GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-A3AAFF)](../LICENSE)
+[![Android 12+](https://img.shields.io/badge/Android-12%2B-78F3F7)](COMPATIBILITY.md)
 [![Download APK](https://img.shields.io/badge/download-APK-F0A8FF)](https://github.com/NamaiBest/space-dive/raw/main/download/SpaceDive.apk)
 
 Tap the start button, the home screen widget or the power button, and say what you need. Space Dive opens your apps, taps, holds, swipes, scrolls, types and fills in forms until it is done. Light goes slowly around the edge of the screen, soft while it listens, full while it works and amber when it needs you. A pill around the camera shows each step. It plans with **your own ChatGPT plan or Claude API key**, and it has no server in between.
 
 <p align="center">
-  <img src="assets/pill.webp" alt="The Space Dive pill during one task. It opens from the camera and listens, shows the words Open Messages and tell Sam I’m on my way, opens the app, taps and types while its logo changes shape, asks before it presses Send, reports that the message was sent, is muted and unmuted, and closes." width="860">
+  <img src="../assets/pill.webp" alt="The Space Dive pill during one task. It opens from the camera and listens, shows the words Open Messages and tell Sam I’m on my way, opens the app, taps and types while its logo changes shape, asks before it presses Send, reports that the message was sent, is muted and unmuted, and closes." width="860">
 </p>
 
 > Note: This is an independent open-source project. It is not affiliated with, endorsed by or sponsored by OpenAI, Anthropic, Google or Samsung. Their names are used only to describe what it works with.
@@ -42,9 +42,9 @@ Most assistants answer questions. Space Dive uses the apps you already have, the
 It reads the labels Android gives to accessibility services, so it works with ordinary apps without special support from them.
 
 <p align="center">
-  <img src="assets/home.png" alt="The home page of Space Dive: Your phone, by voice. A round start button in front of streaming stars, then the permission mode and the ways to start." width="30%">
+  <img src="../assets/home.png" alt="The home page of Space Dive: Your phone, by voice. A round start button in front of streaming stars, then the permission mode and the ways to start." width="30%">
   &nbsp;
-  <img src="assets/hold.webp" alt="An example task, with asking before it sends turned off. A hand holds a phone. Space Dive hears Open WhatsApp and text Mom that I’ll be there in 5, opens WhatsApp, taps Mom, types the message and sends it, while light moves around the edge of the screen." width="63.4%">
+  <img src="../assets/hold.webp" alt="An example task, with asking before it sends turned off. A hand holds a phone. Space Dive hears Open WhatsApp and text Mom that I’ll be there in 5, opens WhatsApp, taps Mom, types the message and sends it, while light moves around the edge of the screen." width="63.4%">
 </p>
 
 ## Prerequisites
@@ -60,7 +60,7 @@ It reads the labels Android gives to accessibility services, so it works with or
 
 ### 1. Install the app
 
-On your phone, open **[Download SpaceDive.apk](https://github.com/NamaiBest/space-dive/raw/main/download/SpaceDive.apk)**, then open the downloaded file and tap **Install**. The first time, Android asks you to allow installs from your browser. [Step by step](download/README.md).
+On your phone, open **[Download SpaceDive.apk](https://github.com/NamaiBest/space-dive/raw/main/download/SpaceDive.apk)**, then open the downloaded file and tap **Install**. The first time, Android asks you to allow installs from your browser. [Step by step](../download/README.md).
 
 You can also [build it yourself](#build-it-yourself).
 
@@ -69,7 +69,7 @@ You can also [build it yourself](#build-it-yourself).
 
 ### 2. Set it up
 
-Open **Space Dive** and tap **Set up**. It asks for accessibility access, your account and the microphone, and shows only what is still missing. For accessibility access, a small guide floats over Android's settings and shows what to tap. If Android calls the setting restricted, see [docs/SETUP.md](docs/SETUP.md#2-turn-on-accessibility-access).
+Open **Space Dive** and tap **Set up**. It asks for accessibility access, your account and the microphone, and shows only what is still missing. For accessibility access, a small guide floats over Android's settings and shows what to tap. If Android calls the setting restricted, see [docs/SETUP.md](SETUP.md#2-turn-on-accessibility-access).
 
 ### 3. Say something
 
@@ -81,7 +81,7 @@ Tap the start button:
 "Open LinkedIn and look for design jobs"
 ```
 
-To start from the home screen, open **Home screen widget** in Space Dive and add it. To start from any app, open **Power button** in Space Dive and choose it as your digital assistant in place of Gemini. Then hold the power button. [More about this](docs/SETUP.md#5-start-with-the-power-button).
+To start from the home screen, open **Home screen widget** in Space Dive and add it. To start from any app, open **Power button** in Space Dive and choose it as your digital assistant in place of Gemini. Then hold the power button. [More about this](SETUP.md#5-start-with-the-power-button).
 
 ### 4. Stop it
 
@@ -136,15 +136,17 @@ space-dive/
 ├── assets/                            # Banner, poster, logo and the script that draws them
 ├── download/SpaceDive.apk             # The app, ready to install
 ├── docs/
+│   ├── README.md                      # This page
 │   ├── SETUP.md                       # Step-by-step setup and fixes
+│   ├── SECURITY.md                    # What it may do, and what can still go wrong
+│   ├── PRIVACY.md                     # What leaves the phone, and when
 │   ├── ARCHITECTURE.md                # How the parts fit together
-│   └── COMPATIBILITY.md               # Phones and Android versions
+│   ├── COMPATIBILITY.md               # Phones and Android versions
+│   ├── CONTRIBUTING.md                # How to help
+│   └── CODE_OF_CONDUCT.md
 ├── .github/                           # CI, issue forms, pull request template
 ├── build.sh                           # Builds the APK without Gradle
 ├── test.sh                            # Runs every test and release guard
-├── SECURITY.md                        # What it may do, and what can still go wrong
-├── PRIVACY.md                         # What leaves the phone, and when
-├── CONTRIBUTING.md
 ├── CHANGELOG.md
 └── LICENSE
 ```
@@ -241,4 +243,4 @@ The motion follows published guidance by [Emil Kowalski](https://emilkowal.ski) 
 
 Copyright (C) 2026 Namai and the Space Dive contributors.
 
-Free software under the [GNU General Public License v3.0](LICENSE). You may use, study, share and change it. If you distribute a changed version, you must share its source under the same licence. There is no warranty. The licence does not cover the Space Dive name and logo.
+Free software under the [GNU General Public License v3.0](../LICENSE). You may use, study, share and change it. If you distribute a changed version, you must share its source under the same licence. There is no warranty. The licence does not cover the Space Dive name and logo.

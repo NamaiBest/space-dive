@@ -56,7 +56,7 @@ So Space Dive treats the planner as untrusted. It can only propose steps. Code o
 
 ## Checking a download
 
-Compare the SHA-256 of the APK with the one on the [download page](download/README.md), and its signing certificate with this one:
+Compare the SHA-256 of the APK with the one on the [download page](../download/README.md), and its signing certificate with this one:
 
 ```
 a834533cbdd53dfc10196331439c05fa3bbc1487902f572110f0ab9c0a5f6d6d

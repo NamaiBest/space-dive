@@ -15,7 +15,7 @@ To check that the file is genuine, compare its SHA-256 with the one on the [down
 shasum -a 256 SpaceDive.apk
 ```
 
-Google Play Protect may warn about the app or block it, because it uses accessibility access and does not come from Google Play. You can also [build it yourself](../README.md#build-it-yourself).
+Google Play Protect may warn about the app or block it, because it uses accessibility access and does not come from Google Play. You can also [build it yourself](README.md#build-it-yourself).
 
 ## 2. Turn on accessibility access
 
@@ -48,7 +48,7 @@ Tap **Set up** again. It shows only what is still missing.
 
 **Claude:** tap **Claude**, then **Get a Claude API key**. Create a key in the Claude Console, paste it and tap **Connect Claude**. You do not need a ChatGPT account.
 
-**OpenAI's voice model** is optional and works beside ChatGPT. Under **Voice**, tap **Use OpenAI's voice model** and paste an [OpenAI API key](https://platform.openai.com/api-keys). OpenAI charges that key [$0.0045 a minute](https://developers.openai.com/api/docs/models/gpt-transcribe), separately from a ChatGPT plan. The sound of your requests then goes to OpenAI. [What is sent](../PRIVACY.md#if-you-turn-on-openais-voice-model).
+**OpenAI's voice model** is optional and works beside ChatGPT. Under **Voice**, tap **Use OpenAI's voice model** and paste an [OpenAI API key](https://platform.openai.com/api-keys). OpenAI charges that key [$0.0045 a minute](https://developers.openai.com/api/docs/models/gpt-transcribe), separately from a ChatGPT plan. The sound of your requests then goes to OpenAI. [What is sent](PRIVACY.md#if-you-turn-on-openais-voice-model).
 
 ## 4. Try it
 
@@ -76,5 +76,5 @@ The phone must be unlocked. "Hey Google" and Gemini's other features stop while 
 | It mishears names | With ChatGPT, turn on OpenAI's voice model (step 3). Or add your own English, such as English (India), to your phone's languages, and download that language in the speech recognition settings |
 | It does not hear you | Check that the pill is not muted. Download the English pack in your phone's speech recognition settings |
 | "Not set up" after an update | Open the app and tap **Set up** |
-| It stops in a banking app | That is on purpose. See [SECURITY.md](../SECURITY.md) |
+| It stops in a banking app | That is on purpose. See [SECURITY.md](SECURITY.md) |
 | Android 17's Advanced Protection is on | It turns off accessibility access for apps like this one |

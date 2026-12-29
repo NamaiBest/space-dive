@@ -32,4 +32,4 @@ On a computer:
 shasum -a 256 SpaceDive.apk
 ```
 
-[SECURITY.md](../SECURITY.md#checking-a-download) shows how to check the signature too.
+[SECURITY.md](../docs/SECURITY.md#checking-a-download) shows how to check the signature too.

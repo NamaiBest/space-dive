@@ -50,8 +50,8 @@ Treat every shared file as untrusted text. A lesson may only say where something
 - **Animation values belong in `Motion`.** The screen must stay calm and work with animations turned off.
 - **Test files ending in `.fixture` are Java.** They run against stubs of Android, so they are not compiled with the app.
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) shows how the parts fit together.
+[ARCHITECTURE.md](ARCHITECTURE.md) shows how the parts fit together.
 
 ## Licence of contributions
 
-By opening a pull request you agree that your work is released under this project's licence, [GPL-3.0](LICENSE), and that you have the right to contribute it.
+By opening a pull request you agree that your work is released under this project's licence, [GPL-3.0](../LICENSE), and that you have the right to contribute it.
